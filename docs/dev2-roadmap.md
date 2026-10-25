@@ -6,7 +6,7 @@ This complements `.pi/PLAN.md`; existing scripting contracts remain authoritativ
 
 Scope decision (2026-10-04): Finance handles commissions separately. Commission calculations, earnings, attribution for financial calculations, statements, approvals and payouts are excluded from this CRM roadmap. Restricted external-agent access and lead/contact ownership remain in scope.
 
-Scope decision (2026-10-06): Agents use the original CRM UI and the normal invitation flow with the Agent role. The separate agent workspace is retired. The Agents settings page remains for administrator suspension/reactivation and access history. See [Agent access](commission-agents.md).
+Scope decision (2026-10-06): Agents use the original CRM UI and the normal invitation flow with the CRM Agent role (renamed from Agent on 2026-10-25 to avoid clashing with Helpdesk). The separate agent workspace is retired. The Agents settings page remains for administrator suspension/reactivation and access history. See [Agent access](commission-agents.md).
 
 Scope decision (2026-10-22): The entire sales team is moving to Frappe CRM and will stop using ERPNext CRM. ERPNext remains the underlying business system; sales workflows must be completed in Frappe CRM. Read-only imported appointments are an interim state, not the final workflow.
 
