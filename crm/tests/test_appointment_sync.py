@@ -105,7 +105,7 @@ class TestAppointmentSync(IntegrationTestCase):
 				"first_name": "Appointment Agent",
 				"user_type": "Website User",
 				"send_welcome_email": 0,
-				"roles": [{"role": "Agent"}],
+				"roles": [{"role": "CRM Agent"}],
 			}
 		).insert(ignore_permissions=True)
 		appointments.sync([self.source.name])

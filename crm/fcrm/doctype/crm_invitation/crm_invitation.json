@@ -27,7 +27,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Role",
-   "options": "\nSales User\nSales Manager\nSystem Manager\nAgent",
+   "options": "\nSales User\nSales Manager\nSystem Manager\nCRM Agent",
    "reqd": 1
   },
   {
@@ -66,7 +66,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-23 12:15:54.279434",
+ "modified": "2026-10-25 21:30:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Invitation",

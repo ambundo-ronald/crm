@@ -3,8 +3,11 @@
 import frappe
 from frappe import _
 
-ROLE = "Agent"
+ROLE = "CRM Agent"
 LEGACY_ROLE = "Commission Agent"
+# Earlier releases used "Agent", which other apps (e.g. Helpdesk) also define, often
+# with desk access. Holding it no longer makes a user a CRM agent.
+SHARED_ROLE = "Agent"
 METHODS = frozenset(
 	{
 		"crm.api.agent.list_leads",
@@ -90,18 +93,39 @@ def restrict_request():
 
 
 def install_role():
-	if not frappe.db.exists("Role", ROLE):
+	if frappe.db.exists("Role", ROLE):
+		# This app owns the role. Desk access would make Frappe turn agents into System Users.
+		frappe.db.set_value("Role", ROLE, "desk_access", 0)
+	else:
 		frappe.get_doc({"doctype": "Role", "role_name": ROLE, "desk_access": 0}).insert(
 			ignore_permissions=True
 		)
 
-	# Add the new role before removing the legacy role; preserve users and ownership.
+	frappe.db.set_value("CRM Invitation", {"role": SHARED_ROLE}, "role", ROLE, update_modified=False)
+
+	# Add the new role before removing the old ones; preserve users and ownership.
 	for name in frappe.get_all(
-		"Has Role", filters={"parenttype": "User", "role": LEGACY_ROLE}, pluck="parent"
+		"Has Role",
+		filters={"parenttype": "User", "role": ["in", [LEGACY_ROLE, SHARED_ROLE]]},
+		pluck="parent",
+		distinct=True,
 	):
 		user = frappe.get_doc("User", name)
+		if not is_crm_agent_holding_shared_role(user):
+			continue
 		user.append_roles(ROLE)
 		user.redirect_url = "/crm"
-		user.set("roles", [row for row in user.roles if row.role != LEGACY_ROLE])
+		user.set("roles", [row for row in user.roles if row.role not in (LEGACY_ROLE, SHARED_ROLE)])
 		user.save(ignore_permissions=True)
 		frappe.clear_cache(user=name)
+
+
+def is_crm_agent_holding_shared_role(user):
+	"""Whether a holder of a pre-rename role is a CRM agent rather than, say, a Helpdesk agent."""
+	roles = {row.role for row in user.roles}
+	if LEGACY_ROLE in roles:
+		return True
+	# Every account created through CRM agent provisioning or invitation was logged.
+	if frappe.db.exists("CRM Agent Access Log", {"agent": user.name}):
+		return True
+	return user.user_type == "Website User" and roles <= {SHARED_ROLE, "All", "Guest"}

@@ -95,7 +95,7 @@ class TestAgentUI(test_commission_agent.TestCommissionAgent):
 	def test_users_metadata_and_scripts_are_projected(self):
 		users, crm_users = agent_ui.dispatch("crm.api.session.get_users", {"include_all": True})
 		self.assertEqual([u.name for u in users], [self.a])
-		self.assertEqual(crm_users[0].role, "Agent")
+		self.assertEqual(crm_users[0].role, "CRM Agent")
 		self.assertEqual(
 			agent_ui.dispatch("frappe.client.get_list", {"doctype": "CRM Form Script", "fields": ["*"]}), []
 		)
@@ -107,14 +107,14 @@ class TestAgentUI(test_commission_agent.TestCommissionAgent):
 		frappe.set_user("Administrator")
 		email = "native-invite-" + frappe.generate_hash(length=8) + "@example.invalid"
 		with patch("crm.fcrm.doctype.crm_invitation.crm_invitation.CRMInvitation.invite_via_email"):
-			result = invite_by_email(email, "Agent")
+			result = invite_by_email(email, "CRM Agent")
 		self.assertEqual(result["to_invite"], [email])
 		invitation = frappe.get_doc("CRM Invitation", {"email": email})
 		frappe.set_user("Guest")
 		self.assertTrue(invitation.accept())
 		user = frappe.get_doc("User", email)
 		self.assertEqual(user.user_type, "Website User")
-		self.assertEqual({r.role for r in user.roles}, {"Agent"})
+		self.assertEqual({r.role for r in user.roles}, {"CRM Agent"})
 		self.assertIsNone(invitation.key)
 		with self.assertRaises(frappe.ValidationError):
 			invitation.accept()
@@ -122,11 +122,11 @@ class TestAgentUI(test_commission_agent.TestCommissionAgent):
 	def test_agent_invitation_never_converts_existing_staff(self):
 		frappe.set_user("Administrator")
 		invitation = frappe.get_doc(
-			{"doctype": "CRM Invitation", "email": self.staff, "role": "Agent", "status": "Pending"}
+			{"doctype": "CRM Invitation", "email": self.staff, "role": "CRM Agent", "status": "Pending"}
 		)
 		with self.assertRaises(frappe.PermissionError):
 			invitation.accept()
-		self.assertNotIn("Agent", frappe.get_roles(self.staff))
+		self.assertNotIn("CRM Agent", frappe.get_roles(self.staff))
 
 	def test_staff_invitation_roles_remain_unchanged(self):
 		frappe.set_user("Administrator")
@@ -139,7 +139,7 @@ class TestAgentUI(test_commission_agent.TestCommissionAgent):
 			user = frappe.get_doc("User", email)
 			self.assertEqual(user.user_type, "System User")
 			self.assertIn(role, {r.role for r in user.roles})
-			self.assertNotIn("Agent", {r.role for r in user.roles})
+			self.assertNotIn("CRM Agent", {r.role for r in user.roles})
 
 	def test_legacy_role_migration_preserves_records(self):
 		from crm.permissions.commission_agent import LEGACY_ROLE, install_role
@@ -154,7 +154,7 @@ class TestAgentUI(test_commission_agent.TestCommissionAgent):
 		user.save(ignore_permissions=True)
 		install_role()
 		user.reload()
-		self.assertIn("Agent", {r.role for r in user.roles})
+		self.assertIn("CRM Agent", {r.role for r in user.roles})
 		self.assertNotIn(LEGACY_ROLE, {r.role for r in user.roles})
 		self.assertEqual(user.redirect_url, "/crm")
 		frappe.set_user(self.a)
@@ -166,7 +166,7 @@ class TestAgentUI(test_commission_agent.TestCommissionAgent):
 		user.append_roles("System Manager")
 		user.save(ignore_permissions=True)
 		frappe.set_user(self.a)
-		self.assertEqual(agent_ui.self_user().role, "Agent")
+		self.assertEqual(agent_ui.self_user().role, "CRM Agent")
 		with self.assertRaises(frappe.PermissionError):
 			agent_ui.document("CRM Lead", self.b_lead)
 		frappe.db.set_value("User", self.a, "enabled", 0)

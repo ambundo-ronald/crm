@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from crm.api.user import validate_no_role_profile
+from crm.permissions.commission_agent import ROLE as AGENT_ROLE
 
 
 class CRMInvitation(Document):
@@ -22,7 +23,7 @@ class CRMInvitation(Document):
 		email_sent_at: DF.Datetime | None
 		invited_by: DF.Link | None
 		key: DF.Data | None
-		role: DF.Literal["", "Sales User", "Sales Manager", "System Manager", "Agent"]
+		role: DF.Literal["", "Sales User", "Sales Manager", "System Manager", "CRM Agent"]
 		status: DF.Literal["", "Pending", "Accepted", "Expired"]
 	# end: auto-generated types
 
@@ -66,7 +67,7 @@ class CRMInvitation(Document):
 			frappe.throw(_("Invalid or expired key"))
 
 		# Never turn an existing staff account into an external agent through an invite.
-		if self.role == "Agent" and frappe.db.exists("User", self.email):
+		if self.role == AGENT_ROLE and frappe.db.exists("User", self.email):
 			frappe.throw(
 				_("This account already exists. Manage its access in Settings."), frappe.PermissionError
 			)
@@ -85,7 +86,7 @@ class CRMInvitation(Document):
 		if self.role == "Sales User":
 			self.update_module_in_user(user, "FCRM")
 		user.save(ignore_permissions=True)
-		if self.role == "Agent":
+		if self.role == AGENT_ROLE:
 			from crm.api.agent_admin import log, profile_issues
 
 			if profile_issues(user):
@@ -122,12 +123,12 @@ class CRMInvitation(Document):
 			first_name = self.email.split("@")[0].title()
 			user = frappe.get_doc(
 				doctype="User",
-				user_type="Website User" if self.role == "Agent" else "System User",
+				user_type="Website User" if self.role == AGENT_ROLE else "System User",
 				email=self.email,
 				send_welcome_email=0,
 				first_name=first_name,
 				default_app="crm",
-				redirect_url="/crm" if self.role == "Agent" else None,
+				redirect_url="/crm" if self.role == AGENT_ROLE else None,
 			).insert(ignore_permissions=True)
 			return user, True
 

@@ -82,7 +82,7 @@
           class="shrink-0"
           :options="[
             { label: __('All'), value: 'All' },
-            { label: __('Agent'), value: 'Agent' },
+            { label: __('Agent'), value: 'CRM Agent' },
             { label: __('Admin'), value: 'System Manager' },
             { label: __('Manager'), value: 'Sales Manager' },
             { label: __('Sales User'), value: 'Sales User' },
@@ -191,7 +191,7 @@ const search = ref('')
 const currentRole = ref('All')
 
 const roleMap = {
-  Agent: __('Agent'),
+  'CRM Agent': __('Agent'),
   'System Manager': __('Admin'),
   'Sales Manager': __('Manager'),
   'Sales User': __('Sales User'),
@@ -216,7 +216,7 @@ const usersList = computed(() => {
 const confirmRemove = ref(false)
 
 function getMoreOptions(user) {
-  if (user.role === 'Agent')
+  if (user.role === 'CRM Agent')
     return isAdmin()
       ? [
           {
@@ -235,7 +235,7 @@ function getMoreOptions(user) {
 }
 
 function getDropdownOptions(user) {
-  if (user.role === 'Agent') return []
+  if (user.role === 'CRM Agent') return []
   let options = [
     {
       label: __('Admin'),

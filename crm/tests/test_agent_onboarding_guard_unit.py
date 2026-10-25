@@ -17,7 +17,7 @@ class TestAgentOnboardingGuard(unittest.TestCase):
 		self.frappe = ModuleType("frappe")
 		self.frappe._ = lambda value: value
 		self.frappe.session = SimpleNamespace(user="agent@example.invalid")
-		self.frappe.get_roles = lambda user: ["Agent"]
+		self.frappe.get_roles = lambda user: ["CRM Agent"]
 		self.frappe.db = SimpleNamespace(get_value=lambda *args: True)
 		self.frappe.local = SimpleNamespace(request=None)
 		self.frappe.form_dict = {}
@@ -30,7 +30,8 @@ class TestAgentOnboardingGuard(unittest.TestCase):
 		self.modules = patch.dict(sys.modules, {"frappe": self.frappe, "crm.api.agent_ui": bridge})
 		self.modules.start()
 		self.addCleanup(self.modules.stop)
-		self.guard = runpy.run_path(str(Path(__file__).parents[1] / "permissions" / "commission_agent.py"))["restrict_request"]
+		self.module = runpy.run_path(str(Path(__file__).parents[1] / "permissions" / "commission_agent.py"))
+		self.guard = self.module["restrict_request"]
 
 	@staticmethod
 	def deny(message, exception):
@@ -72,3 +73,20 @@ class TestAgentOnboardingGuard(unittest.TestCase):
 	def test_guest_flow_unchanged(self):
 		self.frappe.session.user = "Guest"
 		self.request("/api/method/crm.api.accept_invitation")
+
+	def test_shared_agent_role_is_not_restricted(self):
+		# "Agent" belongs to other apps such as Helpdesk; only "CRM Agent" is restricted.
+		self.frappe.get_roles = lambda user: ["Agent"]
+		self.request("/app")
+
+	def test_role_migration_only_moves_crm_agents(self):
+		def user(user_type, *roles, logged=False):
+			self.frappe.db.exists = lambda *args: logged
+			return SimpleNamespace(name="u@example.invalid", user_type=user_type, roles=[SimpleNamespace(role=r) for r in roles])
+
+		is_crm_agent = self.module["is_crm_agent_holding_shared_role"]
+		self.assertTrue(is_crm_agent(user("System User", "Commission Agent")))
+		self.assertTrue(is_crm_agent(user("System User", "Agent", logged=True)))
+		self.assertTrue(is_crm_agent(user("Website User", "Agent")))
+		self.assertFalse(is_crm_agent(user("System User", "Agent")))
+		self.assertFalse(is_crm_agent(user("Website User", "Agent", "Customer")))

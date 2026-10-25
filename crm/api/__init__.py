@@ -116,7 +116,7 @@ def accept_invitation(key: str | None = None):
 
 @frappe.whitelist()
 def invite_by_email(emails: str, role: str):
-	from crm.permissions.commission_agent import is_agent
+	from crm.permissions.commission_agent import ROLE, is_agent
 
 	if is_agent():
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
@@ -130,7 +130,7 @@ def invite_by_email(emails: str, role: str):
 	if role == "Sales Manager" and "System Manager" not in user_roles:
 		frappe.throw(_("You are not allowed to invite Sales Managers"), frappe.PermissionError)
 
-	if role not in ["System Manager", "Sales Manager", "Sales User", "Agent"]:
+	if role not in ["System Manager", "Sales Manager", "Sales User", ROLE]:
 		frappe.throw(_("Cannot invite for this role"), frappe.PermissionError)
 
 	if not emails:
@@ -145,7 +145,7 @@ def invite_by_email(emails: str, role: str):
 		"CRM Invitation",
 		filters={
 			"email": ["in", email_list],
-			"role": ["in", ["System Manager", "Sales Manager", "Sales User", "Agent"]],
+			"role": ["in", ["System Manager", "Sales Manager", "Sales User", ROLE]],
 		},
 		pluck="email",
 	)

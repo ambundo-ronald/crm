@@ -8,7 +8,7 @@ from frappe import _
 from frappe.utils import cint
 
 from crm.migration.planner import DEFAULT_STATUSES, FIELD_MAP, plan_leads
-from crm.permissions.commission_agent import is_agent
+from crm.permissions.commission_agent import LEGACY_ROLE, ROLE, is_agent
 
 INVENTORY_LIMIT = 10000
 
@@ -90,7 +90,7 @@ def preview(limit=100, after=None, status_map=None, user_map=None):
 			row["contacts"] = [link.parent for link in links if link.link_name == row.name]
 	users = {row.name: row for row in frappe.get_all("User", fields=["name", "enabled", "user_type"])}
 	for role in frappe.get_all(
-		"Has Role", filters={"parenttype": "User", "role": "Commission Agent"}, fields=["parent"]
+		"Has Role", filters={"parenttype": "User", "role": ["in", [ROLE, LEGACY_ROLE]]}, fields=["parent"]
 	):
 		if role.parent in users:
 			users[role.parent]["is_agent"] = True

@@ -1,7 +1,9 @@
 import frappe
 from frappe import _
 
-CRM_ALLOWED_ROLES = ["System Manager", "Sales Manager", "Sales User", "Agent"]
+from crm.permissions.commission_agent import ROLE as AGENT_ROLE
+
+CRM_ALLOWED_ROLES = ["System Manager", "Sales Manager", "Sales User", AGENT_ROLE]
 
 
 def get_session_role_flags():
@@ -103,7 +105,7 @@ def get_users(include_all: bool = False):
 	# than serializing an IN list and gives identical results.
 	telephony_agents = set(frappe.get_all("CRM Telephony Agent", pluck="user"))
 
-	role_priority = ("Agent", "System Manager", "Sales Manager", "Sales User", "Guest")
+	role_priority = (AGENT_ROLE, "System Manager", "Sales Manager", "Sales User", "Guest")
 	crm_users = []
 
 	for user in users:

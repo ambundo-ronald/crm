@@ -404,7 +404,7 @@ ignore_links_on_delete = ["Failed Lead Sync Log"]
 # "crm.auth.validate"
 # ]
 
-role_home_page = {"Agent": "crm", "Commission Agent": "crm"}
+role_home_page = {"CRM Agent": "crm", "Commission Agent": "crm"}
 
 override_whitelisted_methods = {
 	method: "crm.api.agent_ui." + _agent_ui_override_name(method) for method in _AGENT_UI_CONTRACTS

@@ -10,7 +10,7 @@ import frappe
 from frappe.utils import cint
 
 from crm.api import agent
-from crm.permissions.commission_agent import is_agent, require_agent
+from crm.permissions.commission_agent import ROLE, is_agent, require_agent
 
 FIELDS = {
 	"CRM Lead": (*agent.LEAD_FIELDS, "lead_name", "creation", "owner"),
@@ -256,7 +256,7 @@ def self_user():
 		as_dict=True,
 	)
 	u.update(
-		role="Agent", roles=["Agent"], session_user=True, user_type="Website User", is_telephony_agent=False
+		role=ROLE, roles=[ROLE], session_user=True, user_type="Website User", is_telephony_agent=False
 	)
 	return u
 
