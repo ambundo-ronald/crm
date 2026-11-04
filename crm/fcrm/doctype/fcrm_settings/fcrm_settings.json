@@ -30,6 +30,7 @@
   "calendar_tab",
   "default_reminder_section",
   "default_calendar_view",
+  "allow_past_appointments",
   "event_notifications",
   "all_day_event_notifications",
   "dropdown_items_tab",
@@ -166,6 +167,13 @@
    "options": "Daily\nWeekly\nMonthly"
   },
   {
+   "default": "0",
+   "description": "Let users book appointments with a start time that has already passed, for example to record a meeting after it happened.",
+   "fieldname": "allow_past_appointments",
+   "fieldtype": "Check",
+   "label": "Allow appointments in the past"
+  },
+  {
    "default": "1",
    "description": "Update the modified timestamp on new email communication & comment for leads & deals",
    "fieldname": "update_timestamp_on_new_communication",
@@ -224,7 +232,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-03-27 18:02:14.802197",
+ "modified": "2026-11-04 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "FCRM Settings",

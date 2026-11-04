@@ -1,3 +1,4 @@
+from datetime import datetime
 from unittest.mock import patch
 
 import frappe
@@ -5,6 +6,13 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import agent
 from crm.permissions.commission_agent import install_role, restrict_request
+
+# The fixture meetings are on 2035-06-12; completing one requires that it has started.
+AFTER_MEETINGS = datetime(2035, 6, 13)
+
+
+def after_meetings():
+	return patch("crm.api.appointments.now_datetime", return_value=AFTER_MEETINGS)
 
 
 class TestCommissionAgent(IntegrationTestCase):
@@ -195,8 +203,12 @@ class TestCommissionAgent(IntegrationTestCase):
 			created["name"],
 		)
 		self.assertEqual(changed["appointment"]["starts_on"].hour, 12)
-		done = agent.save_appointment(self.a_lead, {"status": "Completed"}, created["name"])
+		with after_meetings():
+			done = agent.save_appointment(
+				self.a_lead, {"status": "Completed", "remarks": "Agreed next steps"}, created["name"]
+			)
 		self.assertEqual(done["appointment"]["status"], "Completed")
+		self.assertEqual(done["appointment"]["remarks"], "Agreed next steps")
 		frappe.db.set_value("CRM Lead", self.a_lead, "owner", self.b)
 		self.assertFalse(
 			agent.list_appointments("2035-06-12T00:00:00", "2035-06-13T00:00:00")["appointments"]
@@ -266,7 +278,8 @@ class TestCommissionAgent(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			agent.save_appointment(name=meeting["name"], data={"status": "Completed"})
 		frappe.set_user(self.a)
-		agent.save_appointment(name=meeting["name"], data={"status": "Completed"})
+		with after_meetings():
+			agent.save_appointment(name=meeting["name"], data={"status": "Completed", "remarks": "Met"})
 		with self.assertRaises(frappe.ValidationError):
 			agent.convert_appointment_to_lead(meeting["name"], {"first_name": "Visitor", "owner": self.b})
 		result = agent.convert_appointment_to_lead(meeting["name"], {"first_name": "Visitor"})
@@ -290,7 +303,8 @@ class TestCommissionAgent(IntegrationTestCase):
 				"ends_on": "2035-06-12T11:00:00",
 			}
 		)["appointment"]
-		appointments.save_appointment({"status": "Completed"}, name=meeting["name"])
+		with after_meetings():
+			appointments.save_appointment({"status": "Completed", "remarks": "Met"}, name=meeting["name"])
 		with patch("frappe.model.document.Document.check_permission", side_effect=frappe.PermissionError):
 			with self.assertRaises(frappe.PermissionError):
 				appointments.convert_to_lead(meeting["name"], {"first_name": "Denied"})
@@ -369,9 +383,10 @@ class TestCommissionAgent(IntegrationTestCase):
 				"subject": "Meeting before lead",
 				"starts_on": "2035-06-12T10:00:00",
 				"ends_on": "2035-06-12T11:00:00",
-				"status": "Completed",
 			}
 		)["appointment"]
+		with after_meetings():
+			appointments.save_appointment({"status": "Completed", "remarks": "Met"}, name=meeting["name"])
 		result = appointments.convert_to_lead(meeting["name"], {"first_name": "Met visitor"})
 		appointments.convert_to_lead(meeting["name"], {"first_name": "Met visitor"})
 		entries = [
@@ -385,3 +400,103 @@ class TestCommissionAgent(IntegrationTestCase):
 
 		with patch.object(frappe, "has_permission", side_effect=lambda doctype, *args: doctype != "Event"):
 			self.assertEqual(get_linked_appointments(self.a_lead), [])
+
+	def test_completion_requires_attendance_and_remarks(self):
+		created = self.appointment()["appointment"]
+		# Booked for the future: it cannot be completed before it starts.
+		with self.assertRaises(frappe.ValidationError):
+			agent.save_appointment(self.a_lead, {"status": "Completed", "remarks": "Early"}, created["name"])
+		with after_meetings():
+			for remarks in (None, "", "   "):
+				with self.subTest(remarks=remarks), self.assertRaises(frappe.ValidationError):
+					agent.save_appointment(
+						self.a_lead, {"status": "Completed", "remarks": remarks}, created["name"]
+					)
+			with self.assertRaises(frappe.ValidationError):
+				agent.save_appointment(self.a_lead, {"subject": "Renamed", "remarks": "x"}, created["name"])
+			agent.save_appointment(
+				self.a_lead, {"status": "Completed", "remarks": " Signed up "}, created["name"]
+			)
+			# A completed meeting cannot be moved into the future.
+			with self.assertRaises(frappe.ValidationError):
+				agent.save_appointment(
+					self.a_lead,
+					{"starts_on": "2035-07-01T10:00:00", "ends_on": "2035-07-01T11:00:00"},
+					created["name"],
+				)
+		self.assertEqual(
+			frappe.db.get_value("Event", created["name"], "crm_completion_remarks"), "Signed up"
+		)
+		rows = agent.list_appointments("2035-06-12T00:00:00", "2035-06-13T00:00:00")["appointments"]
+		self.assertEqual(rows[0]["remarks"], "Signed up")
+
+	def test_past_appointments_follow_setting(self):
+		past = {"starts_on": "2035-06-12T10:00:00", "ends_on": "2035-06-12T11:00:00"}
+		frappe.db.set_single_value("FCRM Settings", "allow_past_appointments", 0)
+		with after_meetings():
+			with self.assertRaises(frappe.ValidationError):
+				self.appointment(**past)
+			frappe.db.set_single_value("FCRM Settings", "allow_past_appointments", 1)
+			logged = self.appointment(**past, status="Completed", remarks="Recorded afterwards")
+		self.assertEqual(logged["appointment"]["status"], "Completed")
+		self.assertTrue(agent.list_appointments(past["starts_on"], past["ends_on"])["allow_past_appointments"])
+
+	def test_sales_manager_views_team_calendars_read_only(self):
+		from crm.api import appointments
+
+		manager = "permission.manager@example.invalid"
+		if not frappe.db.exists("User", manager):
+			frappe.get_doc(
+				{
+					"doctype": "User",
+					"email": manager,
+					"first_name": "Calendar Manager",
+					"user_type": "System User",
+					"send_welcome_email": 0,
+					"roles": [{"role": "Sales Manager"}],
+				}
+			).insert(ignore_permissions=True)
+		window = ("2035-06-12T00:00:00", "2035-06-13T00:00:00")
+		agent_meeting = self.appointment()["appointment"]
+		frappe.set_user(self.staff)
+		staff_meeting = appointments.save_appointment(
+			{"subject": "Staff call", "starts_on": "2035-06-12T14:00:00", "ends_on": "2035-06-12T15:00:00"}
+		)["appointment"]
+		personal = frappe.get_doc(
+			{
+				"doctype": "Event",
+				"subject": "Dentist",
+				"event_type": "Private",
+				"event_category": "Event",
+				"starts_on": "2035-06-12T16:00:00",
+				"ends_on": "2035-06-12T17:00:00",
+			}
+		).insert()
+		# Sales users and agents see only their own calendar and cannot ask for another.
+		listed = appointments.list_appointments(*window)
+		self.assertFalse(listed["team_view"])
+		self.assertEqual({row.name for row in listed["appointments"]}, {staff_meeting["name"], personal.name})
+		with self.assertRaises(frappe.PermissionError):
+			appointments.list_appointments(*window, owner=manager)
+		self.assertEqual(appointments.list_appointments(*window, owner="*")["appointments"], listed["appointments"])
+		frappe.set_user(self.a)
+		with self.assertRaises(frappe.PermissionError):
+			appointments.list_appointments(*window, owner=self.staff)
+
+		frappe.set_user(manager)
+		listed = appointments.list_appointments(*window, owner="*")
+		self.assertTrue(listed["team_view"])
+		self.assertIsNone(listed["team_members"])
+		rows = {row.name: row for row in listed["appointments"]}
+		self.assertIn(agent_meeting["name"], rows)
+		self.assertIn(staff_meeting["name"], rows)
+		self.assertNotIn(personal.name, rows)  # Personal desk events stay private.
+		self.assertTrue(rows[staff_meeting["name"]].read_only)
+		self.assertEqual(rows[staff_meeting["name"]].owner, self.staff)
+		only_staff = appointments.list_appointments(*window, owner=self.staff)["appointments"]
+		self.assertEqual([row.name for row in only_staff], [staff_meeting["name"]])
+		self.assertEqual(appointments.list_appointments(*window)["appointments"], [])
+		with self.assertRaises(frappe.PermissionError):
+			appointments.save_appointment(
+				{"status": "Cancelled"}, name=staff_meeting["name"]
+			)

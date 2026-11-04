@@ -120,22 +120,30 @@ def unlink(name: str):
 	return {"unlinked": bool(link)}
 
 
-def calendar_rows(user, start, end, lead=None):
+def calendar_rows(user, start, end, lead=None, owners=None):
+	"""Linked appointments created by `owners` (default: only `user`; "*": everyone)."""
 	if not available():
 		return [], False, set()
+	owners = [user] if owners is None else owners
+	everyone = owners == "*"
 	# Seven days is the maximum supported duration, including overlaps from earlier dates.
 	names = frappe.db.sql(
 		"""select a.name from tabAppointment a inner join `tabCRM ERPNext Appointment Link` l
-		on l.appointment=a.name where a.owner=%s and a.scheduled_time<%s
-		and a.scheduled_time>%s order by a.scheduled_time, a.name limit 501""",
-		(user, end, start - timedelta(days=7)),
+		on l.appointment=a.name where (%(everyone)s or a.owner in %(owners)s) and a.scheduled_time<%(end)s
+		and a.scheduled_time>%(start)s order by a.scheduled_time, a.name limit 501""",
+		{
+			"everyone": everyone,
+			"owners": ("",) if everyone else tuple(owners),
+			"end": end,
+			"start": start - timedelta(days=7),
+		},
 		pluck=True,
 	)
 	result, events = [], set()
 	for name in names[:500]:
 		source = frappe.get_doc("Appointment", name)
 		try:
-			if source.owner != user:
+			if not everyone and source.owner not in owners:
 				continue
 			if not is_agent():
 				source.check_permission("read")
@@ -148,6 +156,8 @@ def calendar_rows(user, start, end, lead=None):
 				continue
 		except (frappe.ValidationError, frappe.PermissionError, frappe.DoesNotExistError):
 			continue
+		if source.owner != user:
+			row["owner"] = source.owner
 		result.append(row)
 		if source.calendar_event:
 			events.add(source.calendar_event)

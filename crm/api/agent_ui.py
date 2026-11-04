@@ -294,7 +294,10 @@ def activities(name):
 				"owner": event.owner,
 				"is_lead": True,
 				"data": agent.project(event, ("subject", "starts_on", "ends_on", "location", "status"))
-				| {"time_zone": frappe.utils.get_system_timezone()},
+				| {
+					"time_zone": frappe.utils.get_system_timezone(),
+					"remarks": event.get("crm_completion_remarks"),
+				},
 			}
 		)
 	tasks = list_data({"doctype": "CRM Task", "filters": {"reference_docname": doc.name}, "page_length": 100})

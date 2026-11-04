@@ -103,6 +103,21 @@ def has_deal_permission(doc, ptype, user):
 	return _has_permission(doc, ptype, user, "CRM Deal")
 
 
+def calendar_owners(user: str):
+	"""Whose appointments `user` may view, mirroring lead visibility; "*" means everyone."""
+	if user == "Administrator":
+		return "*"
+	roles = frappe.get_roles(user)
+	if "System Manager" in roles:
+		return "*"
+	in_tree = hierarchy_enabled() and _in_hierarchy(user)
+	if "Sales Manager" in roles and not in_tree:
+		return "*"
+	if in_tree:
+		return list(dict.fromkeys([user, *_team_mem_query(user).run(pluck=True)]))
+	return [user]
+
+
 def _in_hierarchy(user: str) -> bool:
 	return bool(frappe.db.exists("CRM Sales Hierarchy", {"user": user}))
 

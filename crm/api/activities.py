@@ -551,7 +551,17 @@ def get_linked_appointments(lead: str):
 	events = frappe.get_list(
 		"Event",
 		filters={"reference_doctype": "CRM Lead", "reference_docname": lead},
-		fields=["name", "subject", "starts_on", "ends_on", "location", "status", "creation", "owner"],
+		fields=[
+			"name",
+			"subject",
+			"starts_on",
+			"ends_on",
+			"location",
+			"status",
+			"creation",
+			"owner",
+			"crm_completion_remarks",
+		],
 		order_by="creation desc",
 		limit_page_length=0,
 	)
@@ -566,7 +576,7 @@ def get_linked_appointments(lead: str):
 			"data": {
 				field: event.get(field) for field in ("subject", "starts_on", "ends_on", "location", "status")
 			}
-			| {"time_zone": timezone},
+			| {"time_zone": timezone, "remarks": event.crm_completion_remarks},
 		}
 		for event in events
 		if frappe.has_permission("Event", "read", event.name)

@@ -29,6 +29,7 @@ def after_install(force=False):
 	add_email_template_custom_fields()
 	add_email_account_custom_field()
 	add_web_form_custom_fields()
+	add_event_custom_fields()
 	add_default_industries()
 	add_default_lead_sources()
 	add_default_lost_reasons()
@@ -330,6 +331,27 @@ def add_email_account_custom_field():
 		)
 
 		frappe.clear_cache(doctype="Email Account")
+
+
+def add_event_custom_fields():
+	"""Remarks recorded when a CRM appointment (an Event) is completed."""
+	if frappe.get_meta("Event").has_field("crm_completion_remarks"):
+		return
+	click.secho("* Installing Custom Fields in Event")
+	create_custom_fields(
+		{
+			"Event": [
+				{
+					"fieldname": "crm_completion_remarks",
+					"fieldtype": "Small Text",
+					"label": "Completion Remarks",
+					"insert_after": "description",
+					"read_only": 1,
+				}
+			]
+		}
+	)
+	frappe.clear_cache(doctype="Event")
 
 
 def add_web_form_custom_fields():

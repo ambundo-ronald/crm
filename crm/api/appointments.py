@@ -6,11 +6,49 @@ on that Event so retries cannot create a second lead.
 
 import frappe
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import get_datetime, now_datetime
 
 from crm.api import check_app_permission
 from crm.api.agent import APPOINTMENT_FIELDS, appointment_time, deny, own_lead, payload, project, record_name
 from crm.permissions.commission_agent import is_agent
+
+
+EVERYONE = "*"
+REMARKS_FIELD = "crm_completion_remarks"
+
+
+def allow_past_appointments():
+	return bool(frappe.db.get_single_value("FCRM Settings", "allow_past_appointments"))
+
+
+def calendar_owners(user):
+	"""Users whose calendars `user` may view; EVERYONE when unrestricted."""
+	if is_agent():
+		return [user]
+	from crm.permissions.org_hierarchy import calendar_owners as team
+
+	return team(user)
+
+
+def resolve_owners(user, owner):
+	"""Map the requested calendar (empty: own, EVERYONE: whole team, or one user) to owners."""
+	allowed = calendar_owners(user)
+	if not owner:
+		return [user]
+	if owner == EVERYONE:
+		return allowed
+	owner = record_name(owner)
+	if allowed != EVERYONE and owner not in allowed:
+		deny()
+	return [owner]
+
+
+def team_event(row):
+	"""Read-only access to a teammate's CRM appointment; personal desk events stay private."""
+	if row.event_category != "Meeting" or row.sync_with_google_calendar or row.pulled_from_google_calendar:
+		deny()
+	if row.reference_docname:
+		permitted_lead(row.reference_docname)
 
 
 def require_user():
@@ -62,30 +100,52 @@ def own_event(name, write=False, for_update=False):
 	return doc
 
 
-def rows(user, start, end, lead=None):
+def rows(user, start, end, lead=None, owners=None):
+	"""Calendar rows for `owners` (default: only `user`; EVERYONE: all users).
+
+	Rows owned by someone else are read-only and carry their `owner`.
+	"""
+	owners = [user] if owners is None else owners
 	candidates = frappe.db.sql(
-		"""select e.name, e.subject, e.starts_on, e.ends_on, e.location, e.status, e.reference_docname
+		f"""select e.name, e.subject, e.starts_on, e.ends_on, e.location, e.status, e.reference_docname,
+          e.{REMARKS_FIELD} as remarks, e.owner, e.event_category,
+          e.sync_with_google_calendar, e.pulled_from_google_calendar
         from tabEvent e
-        where e.owner = %(user)s and e.event_type = 'Private'
+        where (%(everyone)s or e.owner in %(owners)s) and e.event_type = 'Private'
           and (e.reference_doctype = 'CRM Lead' or
                (coalesce(e.reference_doctype, '') = '' and coalesce(e.reference_docname, '') = ''))
           and e.starts_on < %(end)s and e.ends_on > %(start)s
           and (%(lead)s is null or e.reference_docname = %(lead)s)
         order by e.starts_on, e.name limit 501""",
-		{"user": user, "start": start, "end": end, "lead": lead},
+		{
+			"everyone": owners == EVERYONE,
+			"owners": tuple(owners) if owners != EVERYONE else ("",),
+			"start": start,
+			"end": end,
+			"lead": lead,
+		},
 		as_dict=True,
 	)
 	from crm.migration.appointments import calendar_rows
 
-	imported, limited, imported_events = calendar_rows(user, start, end, lead)
+	imported, limited, imported_events = calendar_rows(user, start, end, lead, owners)
 	visible = []
 	for row in candidates:
 		if row.name in imported_events:
 			continue
 		try:
-			own_event(row.name)
+			if row.owner == user:
+				own_event(row.name)
+			else:
+				team_event(row)
 		except (frappe.PermissionError, frappe.DoesNotExistError):
 			continue
+		for field in ("event_category", "sync_with_google_calendar", "pulled_from_google_calendar"):
+			row.pop(field)
+		if row.owner == user:
+			row.pop("owner")
+		else:
+			row.read_only = True
 		visible.append(row)
 	visible.extend(frappe._dict(row) for row in imported)
 	visible.sort(key=lambda row: (str(row.starts_on), row.name))
@@ -93,18 +153,24 @@ def rows(user, start, end, lead=None):
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def list_appointments(start, end, lead=None):
+def list_appointments(start, end, lead=None, owner=None):
 	user = require_user()
 	start, end = appointment_time(start), appointment_time(end)
 	if end <= start or (end - start).total_seconds() > 32 * 86400:
 		frappe.throw(_("Choose a calendar range of up to 32 days"), frappe.ValidationError)
 	if lead:
 		lead = permitted_lead(lead).name
-	appointments, truncated = rows(user, start, end, lead)
+	owners = resolve_owners(user, owner)
+	appointments, truncated = rows(user, start, end, lead, owners)
+	team = calendar_owners(user)
 	return {
 		"appointments": appointments[:500],
 		"truncated": truncated,
 		"time_zone": frappe.utils.get_system_timezone(),
+		"team_view": team != [user],
+		# None: any user may be chosen; otherwise the teammates within the sales hierarchy.
+		"team_members": None if team == EVERYONE else [member for member in team if member != user],
+		"allow_past_appointments": allow_past_appointments(),
 	}
 
 
@@ -112,11 +178,14 @@ def list_appointments(start, end, lead=None):
 def save_appointment(data, lead=None, name=None):
 	user = require_user()
 	lead = permitted_lead(lead).name if lead else None
-	values = payload(data, ("subject", "starts_on", "ends_on", "location", "status"))
+	values = payload(data, ("subject", "starts_on", "ends_on", "location", "status", "remarks"))
+	remarks = (values.pop("remarks", None) or "").strip()
+	previous_start = previous_status = None
 	if name:
 		doc = own_event(name, write=True)
 		if (doc.reference_docname or None) != lead:
 			deny()  # Re-linking is reserved for the conversion operation.
+		previous_start, previous_status = get_datetime(doc.starts_on), doc.status
 	else:
 		doc = frappe.get_doc(
 			{
@@ -142,13 +211,26 @@ def save_appointment(data, lead=None, name=None):
 	end = appointment_time(str(doc.ends_on or ""))
 	if end <= start or (end - start).total_seconds() > 7 * 86400:
 		frappe.throw(_("End must follow start, within seven days"), frappe.ValidationError)
-	if (not name or "starts_on" in values) and doc.status == "Open" and start < now_datetime():
+	now = now_datetime()
+	if start != previous_start and start < now and not allow_past_appointments():
 		frappe.throw(_("Choose a future appointment time"), frappe.ValidationError)
+	if doc.status == "Completed" and start > now:
+		# A meeting cannot be recorded as attended before it takes place.
+		frappe.throw(_("You can complete an appointment only after it has started"), frappe.ValidationError)
+	if doc.status == "Completed" and previous_status != "Completed":
+		if not remarks:
+			frappe.throw(_("Enter remarks to complete the appointment"), frappe.ValidationError)
+		doc.set(REMARKS_FIELD, remarks)
+	elif remarks:
+		frappe.throw(_("Remarks are recorded when completing an appointment"), frappe.ValidationError)
 	doc.starts_on, doc.ends_on = start, end
 	candidates, _truncated = rows(user, start, end)
 	conflict = any(row.name != name and row.status == "Open" for row in candidates)
 	doc.save(ignore_permissions=is_agent())
-	return {"appointment": project(doc, APPOINTMENT_FIELDS), "conflict": conflict and doc.status == "Open"}
+	return {
+		"appointment": project(doc, APPOINTMENT_FIELDS) | {"remarks": doc.get(REMARKS_FIELD)},
+		"conflict": conflict and doc.status == "Open",
+	}
 
 
 @frappe.whitelist(methods=["POST"])

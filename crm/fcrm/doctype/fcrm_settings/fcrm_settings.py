@@ -26,6 +26,7 @@ class FCRMSettings(Document):
 
 		access_key: DF.Data | None
 		all_day_event_notifications: DF.Table[EventNotifications]
+		allow_past_appointments: DF.Check
 		auto_mark_replied_on_response: DF.Check
 		auto_reopen_on_new_communication: DF.Check
 		auto_update_expected_deal_value: DF.Check
