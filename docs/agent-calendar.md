@@ -22,19 +22,26 @@ To book against an existing lead, use **Book appointment** on that lead instead.
 
 The shared CRM calendar has Google Calendar-inspired Month, Week, Day and Schedule views. Use the mini calendar, Today button and arrows to navigate. Click a date or half-hour slot to book; click an event for its details and actions. Search and status filters apply to the loaded period. Linked-lead meetings are blue, introductions purple, completed meetings green and cancelled meetings grey. Agents use these same views with server-enforced personal scope. Open appointments can be edited/rescheduled, completed or cancelled. Cancelled/completed appointments remain visible as history.
 
-All inputs and displayed times use the site's timezone shown on the page, even if your device uses another timezone. Ambiguous/nonexistent daylight-saving times are rejected. End must follow start, within seven days; new open appointments must start in the future.
+All inputs and displayed times use the site's timezone shown on the page, even if your device uses another timezone. Ambiguous/nonexistent daylight-saving times are rejected. End must follow start, within seven days. New or rescheduled appointments must start in the future unless **Allow appointments in the past** is enabled (see below).
 
 Overlap warnings appear after saving and concern only the user's permitted open appointments. They are advisory, not a reservation lock or a check of colleagues' availability. Queries cover at most 32 days and are capped at 500 candidates with a truncation notice; choose a shorter range when needed.
 
 ## Permissions and compatibility
 
-The calendar is personal: it shows private Frappe Events created by the signed-in user, either without a reference or linked to a permitted CRM Lead. Staff still require normal Event permissions and lead access, and lead creation permissions during conversion. This is not a team-wide scheduling view.
+The calendar is personal: it shows private Frappe Events created by the signed-in user, either without a reference or linked to a permitted CRM Lead. Staff still require normal Event permissions and lead access, and lead creation permissions during conversion. Managers can also view their team's calendars read-only; see below.
 
 Agents can see their own unlinked meetings and appointments linked to leads they created. Changes to lead ownership are checked on every request. Assignment, sharing and other users' calendars do not expand access. Agent APIs return only explicit appointment fields; participants and internal history are omitted.
 
-Events expanded by staff into shared, recurring or externally synchronized events cannot be edited or converted here. Existing staff Event workflows remain available. No custom schema is required.
+Events expanded by staff into shared, recurring or externally synchronized events cannot be edited or converted here. Existing staff Event workflows remain available. The only custom schema is the read-only **Completion Remarks** field on Event.
 
 Pending: drag-and-drop rescheduling, attendees/invitations, no-show outcomes, configurable reminders, recurring appointments, and Google/Outlook synchronization. New events disable standard morning reminders and provider sync; local mail and scheduler remain disabled. Review site-specific automation in staging.
+
+## Completing appointments, past bookings and team calendars (2026-11-04)
+
+- **Complete appointment** asks for remarks (required, up to 500 characters). They are saved on the Event's read-only **Completion Remarks** field and shown in the calendar details and on the lead's activity timeline.
+- An appointment can be completed only after its start time in the site timezone. For example, a meeting booked for tomorrow cannot be completed today. The button stays disabled until then, and the server enforces the same rule. A completed appointment cannot be moved into the future.
+- **Settings > General > Allow appointments in the past** (off by default) lets everyone book or reschedule appointments that already started, for example to record a meeting afterwards. Such a meeting can then be completed straight away, with remarks.
+- **Team calendars:** a Sales Manager or System Manager sees **Show calendar of** in the calendar sidebar, with **Me**, **Everyone** or a single user. Visibility follows lead visibility. When sales hierarchy permissions are enabled, a user placed in the hierarchy sees only their subtree, and a Sales Manager outside it sees everyone. Teammates' appointments show **Booked by** and are read-only. Only the owner can reschedule, complete or cancel. Personal desk events (category other than Meeting, or Google-synced) are never shown to others. Sales Users and agents keep their personal calendar only.
 
 ## Validation
 
