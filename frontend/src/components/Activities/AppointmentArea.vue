@@ -17,6 +17,13 @@
     <p v-if="activity.data.location" class="mt-2 text-ink-gray-7">
       {{ activity.data.location }}
     </p>
+    <p
+      v-if="activity.data.remarks"
+      class="mt-2 whitespace-pre-wrap text-ink-gray-7"
+    >
+      <span class="font-medium">{{ __('Remarks') }}:</span>
+      {{ activity.data.remarks }}
+    </p>
     <p class="mt-2 text-sm text-ink-gray-5">
       {{ __('Appointment') }} · {{ activity.name }}
     </p>

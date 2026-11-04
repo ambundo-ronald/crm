@@ -3,7 +3,7 @@
     <template #left-header
       ><div class="calendar-brand">
         <span class="calendar-mark">{{ today.slice(8) }}</span>
-        <h1>{{ __('My calendar') }}</h1>
+        <h1>{{ owner ? __('Team calendar') : __('My calendar') }}</h1>
       </div></template
     >
     <template #right-header
@@ -54,6 +54,20 @@
         >{{ __('Go to date')
         }}<input v-model="date" type="date" required @change="load"
       /></label>
+      <label v-if="teamView" class="date-picker"
+        >{{ __('Show calendar of')
+        }}<select v-model="owner" @change="load">
+          <option value="">{{ __('Me') }}</option>
+          <option value="*">{{ __('Everyone') }}</option>
+          <option
+            v-for="member in teamOptions"
+            :key="member.value"
+            :value="member.value"
+          >
+            {{ member.label }}
+          </option>
+        </select></label
+      >
       <div class="calendar-legend">
         <h2>{{ __('Show appointments') }}</h2>
         <label
@@ -288,7 +302,10 @@
                   :class="eventClass(row)"
                 >
                   <h2>{{ row.subject }}</h2>
-                  <p v-if="row.read_only">
+                  <p v-if="row.owner">
+                    {{ __('Booked by') }} {{ ownerName(row.owner) }}
+                  </p>
+                  <p v-if="row.source === 'ERPNext Appointment'">
                     {{
                       __(
                         'ERPNext appointment: read-only. Update it in ERPNext.',
@@ -300,6 +317,9 @@
                     {{ __(row.status) }}
                   </p>
                   <p v-if="row.location">{{ row.location }}</p>
+                  <p v-if="row.remarks" class="remarks">
+                    {{ __('Remarks') }}: {{ row.remarks }}
+                  </p>
                   <p v-if="!row.reference_docname">{{ __('No lead yet') }}</p>
                   <div class="calendar-controls">
                     <Button
@@ -319,8 +339,9 @@
                         :label="__('Reschedule / edit')"
                         @click="edit(row)" /><Button
                         :label="__('Complete appointment')"
-                        :disabled="busy"
-                        @click="setStatus(row, 'Completed')" /><Button
+                        :disabled="busy || !hasStarted(row, now)"
+                        :title="completeHint(row)"
+                        @click="complete(row)" /><Button
                         :label="__('Cancel appointment')"
                         :disabled="busy"
                         @click="setStatus(row, 'Cancelled')" /></template
@@ -346,7 +367,7 @@
       :aria-label="__('Appointment details')"
     >
       <template v-if="detailRow"
-        ><p v-if="detailRow.read_only">
+        ><p v-if="detailRow.source === 'ERPNext Appointment'">
           {{ __('ERPNext appointment: read-only. Update it in ERPNext.') }}
         </p>
         <div class="detail-top">
@@ -360,7 +381,13 @@
         <h2>{{ detailRow.subject }}</h2>
         <p>{{ detailRow.starts_on }} - {{ detailRow.ends_on }}</p>
         <p class="timezone">{{ timezone }}</p>
+        <p v-if="detailRow.owner">
+          {{ __('Booked by') }} {{ ownerName(detailRow.owner) }}
+        </p>
         <p v-if="detailRow.location">{{ detailRow.location }}</p>
+        <p v-if="detailRow.remarks" class="remarks">
+          {{ __('Remarks') }}: {{ detailRow.remarks }}
+        </p>
         <p v-if="!detailRow.reference_docname">{{ __('No lead yet') }}</p>
         <div class="calendar-controls">
           <Button
@@ -377,8 +404,9 @@
               :label="__('Reschedule / edit')"
               @click="edit(detailRow)" /><Button
               :label="__('Complete appointment')"
-              :disabled="busy"
-              @click="setStatus(detailRow, 'Completed')" /><Button
+              :disabled="busy || !hasStarted(detailRow, now)"
+              :title="completeHint(detailRow)"
+              @click="complete(detailRow)" /><Button
               :label="__('Cancel appointment')"
               :disabled="busy"
               @click="setStatus(detailRow, 'Cancelled')" /></template
@@ -403,10 +431,12 @@
           {{
             mode === 'convert'
               ? __('Create lead from meeting')
-              : __('Book appointment')
+              : mode === 'complete'
+                ? __('Complete appointment')
+                : __('Book appointment')
           }}
         </h2>
-        <p v-if="mode !== 'convert'">
+        <p v-if="mode === 'appointment'">
           {{ __('Times in') }} {{ timezone }}.
           {{
             lead ? __('Linked to lead:') + ' ' + lead : __('No lead required.')
@@ -436,6 +466,19 @@
             {{ __('The original meeting will be linked to the new lead.') }}
           </p>
         </template>
+        <template v-else-if="mode === 'complete'">
+          <p>{{ selected?.subject }}</p>
+          <label
+            >{{ __('Remarks')
+            }}<textarea
+              v-model="form.remarks"
+              :placeholder="__('What was discussed and agreed?')"
+              rows="4"
+              required
+              maxlength="500"
+            />
+          </label>
+        </template>
         <template v-else>
           <label
             >{{ __('Appointment title')
@@ -447,7 +490,11 @@
           /></label>
           <label
             >{{ __('Starts')
-            }}<input v-model="form.starts_on" type="datetime-local" required
+            }}<input
+              v-model="form.starts_on"
+              type="datetime-local"
+              :min="allowPast ? undefined : minStart"
+              required
           /></label>
           <label
             >{{ __('Ends')
@@ -478,7 +525,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import {
   shiftDate,
   shiftMonth,
@@ -486,10 +533,14 @@ import {
   datesBetween,
   dayEvents,
   timeLayout,
+  zonedNow,
+  hasStarted,
 } from '@/utils/calendar'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, call } from 'frappe-ui'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import { usersStore } from '@/stores/users'
+import { sessionStore } from '@/stores/session'
 
 const router = useRouter()
 const route = useRoute()
@@ -576,6 +627,32 @@ function bookSlot(value, hour = 9, minute = 0) {
       : `${value}T${String(hour + (minute === 30 ? 1 : 0)).padStart(2, '0')}:${minute === 30 ? '00' : '30'}`
 }
 const timezone = ref('')
+// Calendar being viewed: '' (own), '*' (everyone visible) or one user.
+const owner = ref('')
+const teamView = ref(false)
+const teamMembers = ref(null)
+const allowPast = ref(false)
+const now = ref('')
+const { getUser, crmUsers } = usersStore()
+const session = sessionStore()
+const teamOptions = computed(() =>
+  (
+    teamMembers.value ||
+    (crmUsers.value || [])
+      .map((user) => user.name)
+      .filter((name) => name !== session.user && name !== 'Administrator')
+  ).map((name) => ({ value: name, label: ownerName(name) })),
+)
+const ownerName = (email) => getUser(email)?.full_name || email
+const minStart = computed(() => now.value.replace(' ', 'T').slice(0, 16))
+const completeHint = (row) =>
+  hasStarted(row, now.value)
+    ? undefined
+    : __('You can complete an appointment once it has started')
+function tick() {
+  if (timezone.value) now.value = zonedNow(timezone.value)
+}
+let ticker = null
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -610,7 +687,9 @@ async function load() {
       })
     }
     const results = await Promise.all(
-      ranges.map((args) => api('list_appointments', args)),
+      ranges.map((args) =>
+        api('list_appointments', { ...args, owner: owner.value }),
+      ),
     )
     if (id !== loadId) return
     appointments.value = [
@@ -621,6 +700,10 @@ async function load() {
       ).values(),
     ]
     timezone.value = results[0].time_zone
+    teamView.value = results[0].team_view
+    teamMembers.value = results[0].team_members
+    allowPast.value = results[0].allow_past_appointments
+    tick()
     truncated.value = results.some((result) => result.truncated)
     if (detailRow.value)
       detailRow.value =
@@ -664,6 +747,14 @@ function edit(row = null) {
   mode.value = 'appointment'
   editor.value.showModal()
 }
+function complete(row) {
+  detail.value?.close()
+  selected.value = row
+  form.value = { remarks: '' }
+  error.value = ''
+  mode.value = 'complete'
+  editor.value.showModal()
+}
 function convert(row) {
   detail.value?.close()
   selected.value = row
@@ -689,6 +780,17 @@ async function save() {
         data: form.value,
       })
       notice.value = __('Meeting linked to lead:') + ' ' + result.lead
+    } else if (mode.value === 'complete') {
+      if (!form.value.remarks.trim()) {
+        error.value = __('Enter remarks to complete the appointment')
+        return
+      }
+      await api('save_appointment', {
+        name: selected.value.name,
+        lead: selected.value.reference_docname || null,
+        data: { status: 'Completed', remarks: form.value.remarks },
+      })
+      notice.value = __('Appointment completed.')
     } else {
       const result = await api('save_appointment', {
         name: selected.value?.name || null,
@@ -724,7 +826,9 @@ async function setStatus(row, status) {
     busy.value = false
   }
 }
+onBeforeUnmount(() => clearInterval(ticker))
 onMounted(async () => {
+  ticker = setInterval(tick, 30000)
   await load()
   if (timezone.value) {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -1215,7 +1319,8 @@ label {
   font-size: 13px;
 }
 input,
-select {
+select,
+textarea {
   border: 1px solid var(--cal-border, var(--outline-gray-2, #ddd));
   border-radius: 6px;
   padding: 8px;
@@ -1249,6 +1354,9 @@ button:focus-visible {
 }
 .calendar-error {
   color: var(--ink-red-5, #b91c1c);
+}
+.remarks {
+  white-space: pre-wrap;
 }
 .event-detail h2 {
   font-size: 22px;

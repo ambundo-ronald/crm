@@ -82,3 +82,27 @@ export function timeLayout(events, date) {
     },
   }))
 }
+// Current wall-clock time in `timeZone`, formatted like appointment rows
+// ("YYYY-MM-DD HH:MM:SS") so the two compare as strings.
+export function zonedNow(timeZone, now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((part) => [part.type, part.value]),
+  )
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`
+}
+
+// An appointment can be completed only once it has started.
+export function hasStarted(row, now) {
+  return !!now && String(row.starts_on).slice(0, 19) <= now
+}

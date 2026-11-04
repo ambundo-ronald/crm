@@ -5,6 +5,8 @@ import {
   shiftMonth,
   dayEvents,
   timeLayout,
+  zonedNow,
+  hasStarted,
 } from '../../src/utils/calendar'
 const event = (name, start, end) => ({
   name,
@@ -65,5 +67,22 @@ describe('calendar dates and event placement', () => {
         '2035-06-14',
       ).map((row) => row.lanes),
     ).toEqual([2, 2])
+  })
+})
+describe('appointment completion timing', () => {
+  const instant = new Date('2035-06-14T07:30:05Z')
+  it('formats the current time in the site timezone', () => {
+    expect(zonedNow('Africa/Nairobi', instant)).toBe('2035-06-14 10:30:05')
+    expect(zonedNow('UTC', new Date('2035-06-14T00:05:00Z'))).toBe(
+      '2035-06-14 00:05:00',
+    )
+  })
+  it('allows completing only appointments that have started', () => {
+    const now = zonedNow('Africa/Nairobi', instant)
+    expect(hasStarted({ starts_on: '2035-06-14 10:30:00' }, now)).toBe(true)
+    expect(hasStarted({ starts_on: '2035-06-13 18:00:00' }, now)).toBe(true)
+    expect(hasStarted({ starts_on: '2035-06-14 10:31:00' }, now)).toBe(false)
+    expect(hasStarted({ starts_on: '2035-06-15 09:00:00' }, now)).toBe(false)
+    expect(hasStarted({ starts_on: '2035-06-14 10:00:00' }, '')).toBe(false)
   })
 })
