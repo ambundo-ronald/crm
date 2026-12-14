@@ -1,6 +1,6 @@
 <template>
   <div
-    class="condition-group flex w-full flex-col gap-4 rounded-lg border border-outline-gray-2 p-3"
+    class="condition-group flex w-full flex-col gap-4 rounded-6 border border-outline-gray-2 p-3"
   >
     <template v-for="(condition, i) in conditions" :key="condition.field">
       <CFCondition
@@ -26,7 +26,7 @@
           :disabled="props.disableAddCondition"
           :label="__('Add Condition')"
           icon-left="lucide-plus"
-          :icon-right="open ? 'chevron-up' : 'chevron-down'"
+          :icon-right="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
         />
       </Dropdown>
     </div>
@@ -60,10 +60,6 @@ const getConjunction = () => {
   return conjunction
 }
 
-const turnIntoGroup = (condition) => {
-  conditions.splice(conditions.indexOf(condition), 1, [condition])
-}
-
 const isGroupCondition = (condition) => {
   return Array.isArray(condition)
 }
@@ -89,38 +85,6 @@ const dropdownOptions = computed(() => {
   }
   return options
 })
-
-function removeCondition(condition) {
-  const conditionIndex = conditions.indexOf(condition)
-  if (conditionIndex == 0) {
-    conditions.splice(conditionIndex, 2)
-  } else {
-    conditions.splice(conditionIndex - 1, 2)
-  }
-}
-
-function unGroupConditions(condition) {
-  const conjunction = getConjunction()
-  const newConditions = condition.map((c) => {
-    if (typeof c == 'string') {
-      return conjunction
-    }
-    return c
-  })
-
-  const index = conditions.indexOf(condition)
-  if (index !== -1) {
-    conditions.splice(index, 1, ...newConditions)
-  }
-}
-
-function toggleConjunction(conjunction) {
-  for (let i = 0; i < conditions.length; i++) {
-    if (typeof conditions[i] == 'string') {
-      conditions[i] = conjunction == 'and' ? 'or' : 'and'
-    }
-  }
-}
 
 watch(
   () => props.doctype,

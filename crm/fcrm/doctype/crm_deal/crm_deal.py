@@ -7,6 +7,7 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 
 from crm.api.exchange_rate import get_exchange_rate
+from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
@@ -29,6 +30,7 @@ class CRMDeal(Document):
 		from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import CRMStatusChangeLog
 
 		annual_revenue: DF.Currency
+		awaiting_reply_since: DF.Datetime | None
 		closed_date: DF.Date | None
 		communication_status: DF.Link | None
 		contact: DF.Link | None
@@ -46,7 +48,9 @@ class CRMDeal(Document):
 		gender: DF.Link | None
 		industry: DF.Link | None
 		job_title: DF.Data | None
+		last_inbound_at: DF.Datetime | None
 		last_name: DF.Data | None
+		last_outbound_at: DF.Datetime | None
 		last_responded_on: DF.Datetime | None
 		last_response_time: DF.Duration | None
 		lead: DF.Link | None
@@ -97,6 +101,7 @@ class CRMDeal(Document):
 			add_status_change_log(self)
 			if frappe.db.get_value("CRM Deal Status", self.status, "type") == "Won":
 				self.closed_date = frappe.utils.nowdate()
+		set_product_totals(self)
 		self.validate_forecasting_fields()
 		self.validate_lost_reason()
 		self.update_exchange_rate()
@@ -260,10 +265,8 @@ class CRMDeal(Document):
 		"""
 		Update the expected deal value based on the net total or total.
 		"""
-		if (
-			frappe.db.get_single_value("FCRM Settings", "auto_update_expected_deal_value")
-			and (self.net_total or self.total)
-			and self.expected_deal_value
+		if frappe.db.get_single_value("FCRM Settings", "auto_update_expected_deal_value") and (
+			self.net_total or self.total
 		):
 			self.expected_deal_value = self.net_total or self.total
 
@@ -475,17 +478,30 @@ def create_contact(doc):
 
 @frappe.whitelist()
 def create_deal(doc: dict):
+	frappe.has_permission("CRM Deal", "create", throw=True)
 	deal = frappe.new_doc("CRM Deal")
 
 	contact = doc.get("contact")
 	if not contact and (
 		doc.get("first_name") or doc.get("last_name") or doc.get("email") or doc.get("mobile_no")
 	):
-		contact = create_contact(doc)
+		contact = contact_exists(doc)
+		if not contact:
+			frappe.has_permission("Contact", "create", throw=True)
+			contact = create_contact(doc)
+
+	organization = doc.get("organization")
+	if not organization and doc.get("organization_name"):
+		organization = frappe.db.exists(
+			"CRM Organization", {"organization_name": doc.get("organization_name")}
+		)
+		if not organization:
+			frappe.has_permission("CRM Organization", "create", throw=True)
+			organization = create_organization(doc)
 
 	deal.update(
 		{
-			"organization": doc.get("organization") or create_organization(doc),
+			"organization": organization,
 			"contacts": [{"contact": contact, "is_primary": 1}] if contact else [],
 		}
 	)

@@ -3,14 +3,14 @@
 
 import frappe
 from frappe.exceptions import FrappeTypeError
-from frappe.tests import IntegrationTestCase
 
 from crm.api.onboarding import get_first_deal, get_first_lead
+from crm.tests import CRMTestCase as FrappeTestCase
 
 SALES_USER = "onboarding-rep@example.com"
 
 
-class TestOnboardingAPI(IntegrationTestCase):
+class TestOnboardingAPI(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -24,6 +24,8 @@ class TestOnboardingAPI(IntegrationTestCase):
 				}
 			).insert(ignore_permissions=True)
 			user.add_roles("Sales User")
+		# on frappe v15 the assignment email is sent synchronously in tests and commits, dropping the savepoint
+		frappe.db.set_value("Notification Settings", SALES_USER, "enable_email_notifications", 0)
 
 	def setUp(self):
 		frappe.db.savepoint("test_onboarding")

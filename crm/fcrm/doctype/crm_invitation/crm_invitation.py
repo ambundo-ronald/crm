@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from crm.api.user import validate_no_role_profile
+from crm.api.user import add_flow_role_on_joining, validate_no_role_profile
 from crm.permissions.commission_agent import ROLE as AGENT_ROLE
 
 
@@ -31,9 +31,14 @@ class CRMInvitation(Document):
 		frappe.utils.validate_email_address(self.email, True)
 		self.validate_existing_user()
 
-		self.key = frappe.generate_hash(length=12)
 		self.invited_by = frappe.session.user
 		self.status = "Pending"
+
+	def validate(self):
+		if self.is_new():
+			validate_can_invite(self.role)
+			# not in before_insert, permlevel fields are reset right after it for users without access
+			self.key = frappe.generate_hash(length=12)
 
 	def after_insert(self):
 		self.invite_via_email()
@@ -58,6 +63,8 @@ class CRMInvitation(Document):
 	@frappe.whitelist()
 	def accept_invitation(self):
 		frappe.only_for(["System Manager", "Sales Manager"], True)
+		if frappe.db.exists("User", self.email):
+			frappe.only_for("System Manager")
 		if self.accept():
 			# the invitee was not around to set a password, mail them a link to do it
 			frappe.get_doc("User", self.email).send_welcome_mail_to_user()
@@ -78,6 +85,9 @@ class CRMInvitation(Document):
 			if is_agent(user.name):
 				frappe.throw(_("Manage agent access in Settings."), frappe.PermissionError)
 			validate_no_role_profile(user)
+		if self.role != AGENT_ROLE:
+			# external agents must hold only the CRM Agent role
+			add_flow_role_on_joining(user)
 		user.append_roles(self.role)
 		if self.role == "System Manager":
 			user.append_roles("Sales Manager", "Sales User")
@@ -133,6 +143,14 @@ class CRMInvitation(Document):
 			return user, True
 
 		return frappe.get_doc("User", self.email), False
+
+
+def validate_can_invite(role: str):
+	if role not in ("System Manager", "Sales Manager", "Sales User", AGENT_ROLE):
+		frappe.throw(_("Cannot invite for this role"), frappe.PermissionError)
+
+	if role in ("System Manager", "Sales Manager") and "System Manager" not in frappe.get_roles():
+		frappe.throw(_("You are not allowed to invite {0}").format(_(role)), frappe.PermissionError)
 
 
 def expire_invitations():

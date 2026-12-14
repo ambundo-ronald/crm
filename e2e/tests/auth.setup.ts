@@ -50,5 +50,20 @@ setup('authenticate', async ({ page }) => {
 	expect(csrfToken).toBeTruthy()
 	fs.writeFileSync(csrfFile, JSON.stringify({ csrf_token: csrfToken }))
 
+	// Skip the guided setup so tests land on the CRM.
+	const setupResponse = await page.request.post(
+		'/api/method/frappe.client.set_value',
+		{
+			headers: { 'X-Frappe-CSRF-Token': csrfToken as string },
+			data: {
+				doctype: 'FCRM Settings',
+				name: 'FCRM Settings',
+				fieldname: 'setup_completed',
+				value: 1,
+			},
+		},
+	)
+	expect(setupResponse.ok()).toBeTruthy()
+
 	await page.context().storageState({ path: authFile })
 })

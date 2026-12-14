@@ -2,9 +2,9 @@
 # See license.txt
 
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from crm.api.user import add_existing_users, remove_crm_roles_from_user, update_user_role
+from crm.tests import CRMTestCase as FrappeTestCase
 
 ROLE_PROFILE = "_Test CRM Sales User Only"
 
@@ -19,7 +19,11 @@ def make_user(email, role_profile=None):
 	).insert(ignore_permissions=True)
 
 	if role_profile:
-		user.append("role_profiles", {"role_profile": role_profile})
+		# frappe v15 has a single role_profile_name link, v16 a role_profiles table
+		if user.meta.has_field("role_profiles"):
+			user.append("role_profiles", {"role_profile": role_profile})
+		else:
+			user.role_profile_name = role_profile
 		user.save(ignore_permissions=True)
 
 	return user
@@ -29,7 +33,7 @@ def user_roles(email):
 	return {d.role for d in frappe.get_doc("User", email).roles}
 
 
-class TestUserRoleProfile(IntegrationTestCase):
+class TestUserRoleProfile(FrappeTestCase):
 	"""Role changes must not be silently reverted by an assigned Role Profile (#2321)."""
 
 	def setUp(self):
