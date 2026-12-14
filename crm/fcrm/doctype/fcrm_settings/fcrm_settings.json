@@ -34,6 +34,9 @@
   "insights_dashboards",
   "calendar_tab",
   "allow_past_appointments",
+  "default_reminder_section",
+  "event_notifications",
+  "all_day_event_notifications",
   "dropdown_items_tab",
   "dropdown_items",
   "setup_completed"
@@ -168,6 +171,24 @@
    "label": "Allow appointments in the past"
   },
   {
+   "description": "Time before the event when a reminder notification will be sent by default. This will be applied to all events unless a custom notification is set for a specific event.",
+   "fieldname": "default_reminder_section",
+   "fieldtype": "Section Break",
+   "label": "Default Event Notifications"
+  },
+  {
+   "fieldname": "event_notifications",
+   "fieldtype": "Table",
+   "label": "Event Notifications",
+   "options": "Event Notifications"
+  },
+  {
+   "fieldname": "all_day_event_notifications",
+   "fieldtype": "Table",
+   "label": "All Day Event Notifications",
+   "options": "Event Notifications"
+  },
+  {
    "default": "1",
    "description": "Update the modified timestamp on new email communication & comment for leads & deals",
    "fieldname": "update_timestamp_on_new_communication",
@@ -240,7 +261,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-14 10:30:00.000000",
+ "modified": "2026-12-14 13:50:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "FCRM Settings",

@@ -346,17 +346,20 @@ doc_events = {
 # ---------------
 
 scheduler_events = {
-	"all": ["crm.migration.sync.scheduled_sync"],
+	"all": ["crm.api.event.trigger_offset_event_notifications", "crm.migration.sync.scheduled_sync"],
 	"hourly": [
+		"crm.api.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
 		"crm.api.digest.send_morning_digests",
 		"crm.integrations.trial_feedback.retry_pending_feedback",
 	],
 	"daily": [
+		"crm.api.event.trigger_daily_event_notifications",
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
 		"crm.fcrm.doctype.crm_view_settings.crm_view_settings.clear_old_versions",
 		"crm.telemetry.capture_feature_state",
 	],
+	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],
 	"hourly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_hourly"],
 	"monthly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_monthly"],
