@@ -47,7 +47,7 @@ import BrandLogo from '@/components/BrandLogo.vue'
 import { getSettings } from '@/stores/settings'
 import { sessionStore } from '@/stores/session'
 import { useAppMenu, menuItemIcon } from '@/composables/appMenu'
-import { Dropdown, useTheme } from 'frappe-ui'
+import { Dropdown, useColorScheme } from 'frappe-ui'
 import { computed } from 'vue'
 
 defineProps({
@@ -56,7 +56,7 @@ defineProps({
 
 const { settings, brand } = getSettings()
 const { logout } = sessionStore()
-const { setTheme } = useTheme()
+const { setColorScheme } = useColorScheme()
 const { groups: appMenuGroups } = useAppMenu(
   () => settings.value?.dropdown_items,
 )
@@ -69,9 +69,9 @@ const dropdownItems = computed(() => {
       group: '',
       hideLabel: true,
       options: [
-        { label: __('Light theme'), onClick: () => setTheme('light') },
-        { label: __('Dark theme'), onClick: () => setTheme('dark') },
-        { label: __('System theme'), onClick: () => setTheme('system') },
+        { label: __('Light theme'), onClick: () => setColorScheme('light') },
+        { label: __('Dark theme'), onClick: () => setColorScheme('dark') },
+        { label: __('System theme'), onClick: () => setColorScheme('system') },
         {
           label: __('Log out'),
           icon: menuItemIcon({ icon: 'log-out' }),
