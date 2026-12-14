@@ -47,7 +47,7 @@ class TestOrgHierarchy(FrappeTestCase):
 		# Persist the fixtures as a baseline. Inserting CRM Lead/Deal commits
 		# (after_insert assigns/shares the record), so per-test isolation relies
 		# on explicit cleanup rather than a rollback.
-		frappe.db.commit()  # nosemgrep: fixtures must persist across the committing after_insert hooks
+		frappe.db.commit()  # fixtures must persist across the committing after_insert hooks  # nosemgrep
 
 	@classmethod
 	def tearDownClass(cls):
@@ -55,12 +55,12 @@ class TestOrgHierarchy(FrappeTestCase):
 		for email in TEST_USERS:
 			frappe.db.delete("CRM Sales Hierarchy", {"user": email})
 			frappe.delete_doc("User", email, force=True, ignore_permissions=True)
-		frappe.db.commit()  # nosemgrep: persist teardown cleanup of committed fixtures
+		frappe.db.commit()  # persist teardown cleanup of committed fixtures  # nosemgrep
 		super().tearDownClass()
 
 	def tearDown(self):
 		delete_test_documents()
-		frappe.db.commit()  # nosemgrep: persist per-test cleanup of committed fixtures
+		frappe.db.commit()  # persist per-test cleanup of committed fixtures  # nosemgrep
 
 	# ------------------------------------------------------------------
 	# hierarchy_enabled

@@ -14,9 +14,9 @@ class TestInvitationDiagnostics(unittest.TestCase):
 		self.frappe.get_doc = Mock()
 		self.frappe.logger = Mock()
 		with patch.dict(sys.modules, {"frappe": self.frappe}):
-			self.step = runpy.run_path(str(
-				Path(__file__).parents[1] / "utils" / "invitation_diagnostics.py"
-			))["invitation_step"]
+			self.step = runpy.run_path(
+				str(Path(__file__).parents[1] / "utils" / "invitation_diagnostics.py")
+			)["invitation_step"]
 
 	def test_failure_is_recorded_without_secrets_and_reraised(self):
 		secret = "synthetic-invitation-key-and-password"

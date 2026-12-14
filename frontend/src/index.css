@@ -38,6 +38,8 @@
 /* mentions show a hover card, so use the arrow instead of the text cursor */
 .mention[data-id] {
   cursor: default;
+}
+
 /* Native controls in the custom calendar and administration panels. */
 .crm-themed-panel {
   color: var(--ink-gray-8);

@@ -18,11 +18,15 @@ def invitation_step(stage):
 			f"{frame.f_code.co_filename}:{line} in {frame.f_code.co_name}"
 			for frame, line in walk_tb(exc.__traceback__)
 		]
-		message = "\n".join([
-			"Diagnostic version: 2026-10-23",
-			f"Reference: {reference}", f"Stage: {stage}",
-			f"Exception: {type(exc).__name__}", *frames,
-		])
+		message = "\n".join(
+			[
+				"Diagnostic version: 2026-10-23",
+				f"Reference: {reference}",
+				f"Stage: {stage}",
+				f"Exception: {type(exc).__name__}",
+				*frames,
+			]
+		)
 		title = f"CRM invitation failure {reference}"
 		# log_error() adds request metadata and may capture the invitation key in
 		# a referrer. Construct the sanitized record directly instead.

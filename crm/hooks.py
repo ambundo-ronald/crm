@@ -1,4 +1,5 @@
 import frappe
+
 from crm.api.agent_ui import CONTRACTS as _AGENT_UI_CONTRACTS
 from crm.api.agent_ui import override_name as _agent_ui_override_name
 

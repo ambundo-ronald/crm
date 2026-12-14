@@ -114,7 +114,7 @@ def calendar_owners(user: str):
 	if "Sales Manager" in roles and not in_tree:
 		return "*"
 	if in_tree:
-		return list(dict.fromkeys([user, *_team_mem_query(user).run(pluck=True)]))
+		return list(dict.fromkeys([user, *team_members_query(user).run(pluck=True)]))
 	return [user]
 
 

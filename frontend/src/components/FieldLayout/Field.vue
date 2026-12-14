@@ -612,8 +612,8 @@ const field = computed(() => {
     // separate from read_only because isFieldVisible hides empty read-only fields
     disabled: Boolean(
       (window.is_agent && data.value.__agent_read_only) ||
-      effectiveReadOnly ||
-      isFetchedFromLink(field, data.value),
+        effectiveReadOnly ||
+        isFetchedFromLink(field, data.value),
     ),
   }
 
