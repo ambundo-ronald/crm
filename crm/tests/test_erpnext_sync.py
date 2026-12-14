@@ -15,6 +15,7 @@ from crm.migration.sync import (
 	status,
 	sync_now,
 )
+from crm.permissions.commission_agent import ROLE, install_role
 
 
 class TestERPNextSync(IntegrationTestCase):
@@ -22,6 +23,7 @@ class TestERPNextSync(IntegrationTestCase):
 		super().setUp()
 		frappe.set_user("Administrator")
 		initialize()
+		install_role()
 		frappe.db.set_single_value(
 			SETTINGS, {"enabled": 1, "automatic": 0, "cursor": "", "status_map": "{}", "user_map": "{}"}
 		)
@@ -184,7 +186,7 @@ class TestERPNextSync(IntegrationTestCase):
 				"enabled": 1,
 				"user_type": "Website User",
 				"send_welcome_email": 0,
-				"roles": [{"role": "Commission Agent"}],
+				"roles": [{"role": ROLE}],
 			}
 		).insert()
 		self.source.db_set("owner", email)

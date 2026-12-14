@@ -14,6 +14,7 @@ from crm.migration.contacts import (
 from crm.migration.customer import LINK, apply_customer, sync_batch
 from crm.migration.opportunity import DEFAULT_STATUSES, apply_opportunity
 from crm.migration.sync import SETTINGS, configure_customers, initialize, run_batch
+from crm.permissions.commission_agent import ROLE, install_role
 
 
 class TestCustomerContactSync(IntegrationTestCase):
@@ -21,6 +22,7 @@ class TestCustomerContactSync(IntegrationTestCase):
 		super().setUp()
 		frappe.set_user("Administrator")
 		initialize()
+		install_role()
 		frappe.db.set_single_value(
 			SETTINGS,
 			{
@@ -54,7 +56,7 @@ class TestCustomerContactSync(IntegrationTestCase):
 				"enabled": 1,
 				"user_type": "Website User",
 				"send_welcome_email": 0,
-				"roles": [{"role": "Commission Agent"}],
+				"roles": [{"role": ROLE}],
 			}
 		).insert()
 		self.lead = frappe.get_doc(
