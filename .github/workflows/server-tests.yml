@@ -54,6 +54,7 @@ jobs:
                       develop)     echo 'branches=["develop"]' ;;
                       version-15*) echo 'branches=["version-15"]' ;;
                       version-16*) echo 'branches=["version-16"]' ;;
+                      dev2)        echo 'branches=["version-16"]' ;;  # fork's production branch, on version-16
                       *)           echo 'branches=["version-15","version-16"]' ;;
                   esac >> "$GITHUB_OUTPUT"
 
