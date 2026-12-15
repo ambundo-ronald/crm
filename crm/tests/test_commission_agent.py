@@ -424,9 +424,7 @@ class TestCommissionAgent(IntegrationTestCase):
 					{"starts_on": "2035-07-01T10:00:00", "ends_on": "2035-07-01T11:00:00"},
 					created["name"],
 				)
-		self.assertEqual(
-			frappe.db.get_value("Event", created["name"], "crm_completion_remarks"), "Signed up"
-		)
+		self.assertEqual(frappe.db.get_value("Event", created["name"], "crm_completion_remarks"), "Signed up")
 		rows = agent.list_appointments("2035-06-12T00:00:00", "2035-06-13T00:00:00")["appointments"]
 		self.assertEqual(rows[0]["remarks"], "Signed up")
 
@@ -439,7 +437,9 @@ class TestCommissionAgent(IntegrationTestCase):
 			frappe.db.set_single_value("FCRM Settings", "allow_past_appointments", 1)
 			logged = self.appointment(**past, status="Completed", remarks="Recorded afterwards")
 		self.assertEqual(logged["appointment"]["status"], "Completed")
-		self.assertTrue(agent.list_appointments(past["starts_on"], past["ends_on"])["allow_past_appointments"])
+		self.assertTrue(
+			agent.list_appointments(past["starts_on"], past["ends_on"])["allow_past_appointments"]
+		)
 
 	def test_sales_manager_views_team_calendars_read_only(self):
 		from crm.api import appointments
@@ -478,7 +478,9 @@ class TestCommissionAgent(IntegrationTestCase):
 		self.assertEqual({row.name for row in listed["appointments"]}, {staff_meeting["name"], personal.name})
 		with self.assertRaises(frappe.PermissionError):
 			appointments.list_appointments(*window, owner=manager)
-		self.assertEqual(appointments.list_appointments(*window, owner="*")["appointments"], listed["appointments"])
+		self.assertEqual(
+			appointments.list_appointments(*window, owner="*")["appointments"], listed["appointments"]
+		)
 		frappe.set_user(self.a)
 		with self.assertRaises(frappe.PermissionError):
 			appointments.list_appointments(*window, owner=self.staff)
@@ -497,6 +499,4 @@ class TestCommissionAgent(IntegrationTestCase):
 		self.assertEqual([row.name for row in only_staff], [staff_meeting["name"]])
 		self.assertEqual(appointments.list_appointments(*window)["appointments"], [])
 		with self.assertRaises(frappe.PermissionError):
-			appointments.save_appointment(
-				{"status": "Cancelled"}, name=staff_meeting["name"]
-			)
+			appointments.save_appointment({"status": "Cancelled"}, name=staff_meeting["name"])

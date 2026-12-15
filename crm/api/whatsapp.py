@@ -4,9 +4,9 @@ import frappe
 from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 
-from crm.api.doc import get_assigned_users
+from crm.api.doc import get_assignees
 from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
-from crm.integrations.api import get_contact_lead_or_deal_from_number
+from crm.integrations.api import find_contact_lead_or_deal_from_number
 
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Sales User"]
 
@@ -38,7 +38,7 @@ def validate(doc, method):
 	phone_number = doc.get("from") if doc.type == "Incoming" else doc.get("to")
 	if phone_number:
 		try:
-			name, doctype = get_contact_lead_or_deal_from_number(phone_number)
+			name, doctype = find_contact_lead_or_deal_from_number(phone_number)
 			if doctype and name is not None:
 				doc.reference_doctype = doctype
 				doc.reference_name = name
@@ -47,13 +47,16 @@ def validate(doc, method):
 
 
 def on_update(doc, method):
-	frappe.publish_realtime(
-		"whatsapp_message",
-		{
-			"reference_doctype": doc.reference_doctype,
-			"reference_name": doc.reference_name,
-		},
-	)
+	if doc.reference_doctype and doc.reference_name:
+		frappe.publish_realtime(
+			"whatsapp_message",
+			{
+				"reference_doctype": doc.reference_doctype,
+				"reference_name": doc.reference_name,
+			},
+			doctype=doc.reference_doctype,
+			docname=doc.reference_name,
+		)
 
 	notify_agent(doc)
 
@@ -73,7 +76,7 @@ def notify_agent(doc):
                 <span class="font-medium text-ink-gray-9">{safe_reference_name}</span>
             </div>
         """
-		assigned_users = get_assigned_users(doc.reference_doctype, doc.reference_name)
+		assigned_users = get_assignees(doc.reference_doctype, doc.reference_name)
 		for user in assigned_users:
 			notify_user(
 				{

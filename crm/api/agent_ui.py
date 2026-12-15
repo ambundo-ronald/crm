@@ -139,7 +139,7 @@ def filters_for(doctype, value):
 		op, val = val if isinstance(val, list) and len(val) == 2 else ("=", val)
 		if op not in ("=", "!=", "like", "not like", "in", "not in", ">", "<", ">=", "<=", "is"):
 			agent.deny()
-		if isinstance(val, (dict, list)) and (
+		if isinstance(val, dict | list) and (
 			op not in ("in", "not in") or not isinstance(val, list) or len(val) > 100
 		):
 			agent.deny()
@@ -255,9 +255,7 @@ def self_user():
 		["name", "email", "full_name", "first_name", "last_name", "language", "enabled"],
 		as_dict=True,
 	)
-	u.update(
-		role=ROLE, roles=[ROLE], session_user=True, user_type="Website User", is_telephony_agent=False
-	)
+	u.update(role=ROLE, roles=[ROLE], session_user=True, user_type="Website User", is_telephony_agent=False)
 	return u
 
 

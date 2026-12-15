@@ -12,7 +12,6 @@ from crm.api import check_app_permission
 from crm.api.agent import APPOINTMENT_FIELDS, appointment_time, deny, own_lead, payload, project, record_name
 from crm.permissions.commission_agent import is_agent
 
-
 EVERYONE = "*"
 REMARKS_FIELD = "crm_completion_remarks"
 

@@ -1,3 +1,5 @@
+import frappe
+
 from crm.api.agent_ui import CONTRACTS as _AGENT_UI_CONTRACTS
 from crm.api.agent_ui import override_name as _agent_ui_override_name
 
@@ -97,14 +99,17 @@ website_route_rules = [
 # Setup wizard
 # setup_wizard_requires = "assets/crm/js/setup_wizard.js"
 # setup_wizard_stages = "crm.setup.setup_wizard.setup_wizard.get_setup_stages"
-setup_wizard_complete = "crm.demo.api.create_demo_data"
 # setup_wizard_test = "crm.setup.setup_wizard.test_setup_wizard.run_setup_wizard_test"
 
 # Installation
 # ------------
 
 before_install = "crm.install.before_install"
-after_install = "crm.install.after_install"
+after_install = [
+	"crm.install.after_install",
+	"crm.api.connector.ensure_gateway_client",
+	"frappe.search.sqlite_search.build_index_in_background",
+]
 
 # Uninstallation
 # ------------
@@ -142,12 +147,16 @@ permission_query_conditions = {
 	"CRM Lead": "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
 	"CRM Deal": "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
+	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
+	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
 }
 
 has_permission = {
 	"CRM Lead": "crm.permissions.org_hierarchy.has_lead_permission",
 	"CRM Deal": "crm.permissions.org_hierarchy.has_deal_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
+	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
+	"Data Import": "crm.permissions.data_import.has_permission",
 }
 
 # Automation Engine
@@ -236,6 +245,17 @@ override_doctype_class = {
 	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
 }
 
+# Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
+extend_doctype_class = {
+	"Data Import": ["crm.overrides.data_import.DataImportListView"],
+	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
+}
+
+# Frappe v15 has no extend_doctype_class
+if int(frappe.__version__.split(".")[0]) < 16:
+	override_doctype_class["Data Import"] = "crm.overrides.data_import.DataImportV15"
+	override_doctype_class["Assignment Rule"] = "crm.overrides.assignment_rule.CRMAssignmentRuleV15"
+
 # Document Events
 # ---------------
 # Hook on document methods and events
@@ -258,6 +278,7 @@ doc_events = {
 			"crm.automation.events.on_communication",
 		],
 		"on_update": ["crm.utils.on_communication_update"],
+		"on_change": ["crm.api.email.stamp_send_time"],
 	},
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
@@ -284,6 +305,17 @@ doc_events = {
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_on_sales_order"
 		],
 	},
+	"Quotation": {
+		"after_insert": [
+			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
+		],
+		"on_update": [
+			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
+		],
+		"on_trash": [
+			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
+		],
+	},
 	"Item": {
 		"after_insert": ["crm.integrations.erpnext.item.after_insert"],
 		"on_update": ["crm.integrations.erpnext.item.on_update"],
@@ -305,6 +337,8 @@ doc_events = {
 	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
+		"validate": ["crm.api.availability.validate_user"],
+		"on_update": ["crm.api.availability.on_user_update"],
 		"validate_reset_password": ["crm.api.live_demo.validate_reset_password"],
 	},
 }
@@ -317,6 +351,8 @@ scheduler_events = {
 	"hourly": [
 		"crm.api.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
+		"crm.api.digest.send_morning_digests",
+		"crm.integrations.trial_feedback.retry_pending_feedback",
 	],
 	"daily": [
 		"crm.api.event.trigger_daily_event_notifications",
@@ -329,7 +365,10 @@ scheduler_events = {
 	"hourly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_hourly"],
 	"monthly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_monthly"],
 	"cron": {
-		"*/5 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_5_minutes"],
+		"*/5 * * * *": [
+			"crm.lead_syncing.background_sync.sync_leads_from_sources_5_minutes",
+			"crm.fcrm.doctype.crm_task.reminders.send_follow_up_reminders",
+		],
 		"*/10 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_10_minutes"],
 		"*/15 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_15_minutes"],
 	},
@@ -404,6 +443,7 @@ ignore_links_on_delete = ["Failed Lead Sync Log"]
 # "crm.auth.validate"
 # ]
 
+setup_wizard_auto_complete = True
 role_home_page = {"CRM Agent": "crm", "Commission Agent": "crm"}
 
 override_whitelisted_methods = {
@@ -416,12 +456,16 @@ after_migrate = [
 	"crm.migration.sync.initialize",
 	"crm.permissions.commission_agent.install_role",
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
+	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",
-	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
 	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
+	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
+	"crm.install.add_assignment_index",
 	"crm.install.add_event_custom_fields",
 ]
+
+sqlite_search = ["crm.search_sqlite.CRMSearch"]
 
 standard_dropdown_items = [
 	{
@@ -447,25 +491,36 @@ standard_dropdown_items = [
 		"is_standard": 1,
 	},
 	{
+		"name1": "help",
+		"label": "Help",
+		"type": "Route",
+		"icon": "circle-question-mark",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
+		"name1": "documentation",
+		"label": "Documentation",
+		"type": "Route",
+		"icon": "book-open",
+		"route": "https://docs.frappe.io/crm",
+		"open_in_new_window": 1,
+		"parent_submenu": "help",
+		"is_standard": 1,
+	},
+	{
 		"name1": "about",
 		"label": "About",
 		"type": "Route",
 		"icon": "info",
 		"route": "#",
+		"parent_submenu": "help",
 		"is_standard": 1,
 	},
 	{
 		"name1": "separator",
 		"label": "",
 		"type": "Separator",
-		"is_standard": 1,
-	},
-	{
-		"name1": "logout",
-		"label": "Log out",
-		"type": "Route",
-		"icon": "log-out",
-		"route": "#",
 		"is_standard": 1,
 	},
 ]

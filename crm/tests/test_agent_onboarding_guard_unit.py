@@ -55,7 +55,14 @@ class TestAgentOnboardingGuard(unittest.TestCase):
 		self.request("/", "POST", cmd="frappe.core.doctype.user.user.update_password")
 
 	def test_other_business_paths_still_denied(self):
-		for path in ("/app", "/desk", "/api/resource/User", "/api/method/frappe.client.delete", "/private/files/secret.pdf", "/update-password/other"):
+		for path in (
+			"/app",
+			"/desk",
+			"/api/resource/User",
+			"/api/method/frappe.client.delete",
+			"/private/files/secret.pdf",
+			"/update-password/other",
+		):
 			with self.subTest(path=path), self.assertRaises(PermissionError):
 				self.request(path)
 
@@ -82,7 +89,9 @@ class TestAgentOnboardingGuard(unittest.TestCase):
 	def test_role_migration_only_moves_crm_agents(self):
 		def user(user_type, *roles, logged=False):
 			self.frappe.db.exists = lambda *args: logged
-			return SimpleNamespace(name="u@example.invalid", user_type=user_type, roles=[SimpleNamespace(role=r) for r in roles])
+			return SimpleNamespace(
+				name="u@example.invalid", user_type=user_type, roles=[SimpleNamespace(role=r) for r in roles]
+			)
 
 		is_crm_agent = self.module["is_crm_agent_holding_shared_role"]
 		self.assertTrue(is_crm_agent(user("System User", "Commission Agent")))

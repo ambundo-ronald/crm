@@ -10,10 +10,13 @@
   "restore_demo_data",
   "enable_forecasting",
   "enable_sales_hierarchy",
+  "disable_onboarding",
   "auto_update_expected_deal_value",
   "update_timestamp_on_new_communication",
   "auto_mark_replied_on_response",
   "auto_reopen_on_new_communication",
+  "sla_min_call_seconds",
+  "enable_morning_digest",
   "activity_timeline_section",
   "crm_timeline_timestamp_format",
   "crm_timeline_sort_order",
@@ -27,15 +30,16 @@
   "brand_name",
   "brand_logo",
   "favicon",
+  "insights_dashboards_tab",
+  "insights_dashboards",
   "calendar_tab",
-  "default_reminder_section",
-  "default_calendar_view",
   "allow_past_appointments",
+  "default_reminder_section",
   "event_notifications",
   "all_day_event_notifications",
   "dropdown_items_tab",
   "dropdown_items",
-  "persona_captured"
+  "setup_completed"
  ],
  "fields": [
   {
@@ -63,6 +67,17 @@
    "fieldname": "brand_logo",
    "fieldtype": "Attach",
    "label": "Logo"
+  },
+  {
+   "fieldname": "insights_dashboards_tab",
+   "fieldtype": "Tab Break",
+   "label": "Dashboards"
+  },
+  {
+   "fieldname": "insights_dashboards",
+   "fieldtype": "Table",
+   "label": "Insights Dashboards",
+   "options": "CRM Insights Dashboard"
   },
   {
    "fieldname": "dropdown_items_tab",
@@ -93,6 +108,13 @@
    "fieldname": "enable_sales_hierarchy",
    "fieldtype": "Check",
    "label": "Enable Sales Hierarchy Permissions"
+  },
+  {
+   "default": "0",
+   "description": "Hide the Getting Started checklist and Help panel for all users.",
+   "fieldname": "disable_onboarding",
+   "fieldtype": "Check",
+   "label": "Disable Onboarding"
   },
   {
    "fieldname": "currency",
@@ -142,6 +164,13 @@
    "label": "Calendar"
   },
   {
+   "default": "0",
+   "description": "Let users book appointments with a start time that has already passed, for example to record a meeting after it happened.",
+   "fieldname": "allow_past_appointments",
+   "fieldtype": "Check",
+   "label": "Allow appointments in the past"
+  },
+  {
    "description": "Time before the event when a reminder notification will be sent by default. This will be applied to all events unless a custom notification is set for a specific event.",
    "fieldname": "default_reminder_section",
    "fieldtype": "Section Break",
@@ -158,20 +187,6 @@
    "fieldtype": "Table",
    "label": "All Day Event Notifications",
    "options": "Event Notifications"
-  },
-  {
-   "default": "Weekly",
-   "fieldname": "default_calendar_view",
-   "fieldtype": "Select",
-   "label": "Default Calendar View",
-   "options": "Daily\nWeekly\nMonthly"
-  },
-  {
-   "default": "0",
-   "description": "Let users book appointments with a start time that has already passed, for example to record a meeting after it happened.",
-   "fieldname": "allow_past_appointments",
-   "fieldtype": "Check",
-   "label": "Allow appointments in the past"
   },
   {
    "default": "1",
@@ -193,6 +208,20 @@
    "fieldname": "auto_reopen_on_new_communication",
    "fieldtype": "Check",
    "label": "Reopen lead/deal on new communication"
+  },
+  {
+   "default": "30",
+   "description": "An outgoing call counts as the SLA first response only if the answered call lasts at least this long. Ring time is excluded",
+   "fieldname": "sla_min_call_seconds",
+   "fieldtype": "Int",
+   "label": "Minimum Call Duration for SLA Response (seconds)"
+  },
+  {
+   "default": "1",
+   "description": "Email each sales user a summary of their follow-ups, replies, new assignments and tasks at about 8 AM their time",
+   "fieldname": "enable_morning_digest",
+   "fieldtype": "Check",
+   "label": "Morning digest email"
   },
   {
    "fieldname": "restore_demo_data",
@@ -222,17 +251,17 @@
   },
   {
    "default": "0",
-   "description": "Set once the first admin completes the onboarding persona questionnaire",
-   "fieldname": "persona_captured",
+   "description": "Set once the first admin finishes or skips the setup flow",
+   "fieldname": "setup_completed",
    "fieldtype": "Check",
    "hidden": 1,
-   "label": "Persona Captured"
+   "label": "Setup Completed"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-04 10:00:00.000000",
+ "modified": "2026-12-14 13:50:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "FCRM Settings",

@@ -92,7 +92,8 @@ def preview(limit=100, after=None, status_map=None, user_map=None):
 	for role in frappe.get_all(
 		"Has Role", filters={"parenttype": "User", "role": ["in", [ROLE, LEGACY_ROLE]]}, fields=["parent"]
 	):
-		if role.parent in users:
+		# Same rule as is_agent(): Administrator is never an agent, even though it holds every role.
+		if role.parent in users and role.parent != "Administrator":
 			users[role.parent]["is_agent"] = True
 	statuses = frappe.get_all("CRM Lead Status", pluck="name")
 	proposals = plan_leads(

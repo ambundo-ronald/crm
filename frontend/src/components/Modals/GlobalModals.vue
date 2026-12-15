@@ -16,6 +16,12 @@
     v-model="showChangePasswordModal"
   />
   <AboutModal v-model="showAboutModal" />
+  <TrialFeedbackModal
+    v-if="showTrialFeedbackModal"
+    v-model="showTrialFeedbackModal"
+  />
+  <NoteViewModal v-if="showNoteView" />
+  <MentionHoverCard />
   <FieldLayoutDialogContainer />
   <CommandPalette />
 </template>
@@ -26,6 +32,10 @@ import ChangePasswordModal from '@/components/Modals/ChangePasswordModal.vue'
 import CreateDocumentModal from '@/components/Modals/CreateDocumentModal.vue'
 import QuickEntryModal from '@/components/Modals/QuickEntryModal.vue'
 import AboutModal from '@/components/Modals/AboutModal.vue'
+import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
+import NoteViewModal from '@/components/Modals/NoteViewModal.vue'
+import MentionHoverCard from '@/components/MentionHoverCard.vue'
+import { useNoteView } from '@/composables/noteView'
 import {
   showCreateDocumentModal,
   createDocumentDoctype,
@@ -37,5 +47,8 @@ import {
   quickEntryProps,
   showAboutModal,
   showChangePasswordModal,
+  showTrialFeedbackModal,
 } from '@/composables/modals'
+
+const { show: showNoteView } = useNoteView()
 </script>

@@ -14,6 +14,7 @@ from crm.migration.customer import apply_customer
 from crm.migration.opportunity import DEFAULT_STATUSES, apply_opportunity
 from crm.migration.prospect import LINK, apply_prospect, sync_batch
 from crm.migration.sync import SETTINGS, configure_prospects, initialize
+from crm.permissions.commission_agent import ROLE, install_role
 
 
 class TestProspectAddressSync(IntegrationTestCase):
@@ -21,6 +22,7 @@ class TestProspectAddressSync(IntegrationTestCase):
 		super().setUp()
 		frappe.set_user("Administrator")
 		initialize()
+		install_role()
 		frappe.db.set_single_value(
 			SETTINGS, {"enabled": 0, "sync_prospects": 0, "prospect_cursor": "", "user_map": "{}"}
 		)
@@ -41,7 +43,7 @@ class TestProspectAddressSync(IntegrationTestCase):
 				"first_name": "Agent",
 				"send_welcome_email": 0,
 				"user_type": "Website User",
-				"roles": [{"role": "Commission Agent"}],
+				"roles": [{"role": ROLE}],
 			}
 		).insert()
 

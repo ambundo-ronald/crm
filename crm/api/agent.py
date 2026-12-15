@@ -32,7 +32,7 @@ def payload(data, allowed):
 	data = frappe.parse_json(data) if isinstance(data, str) else data
 	if not isinstance(data, dict) or set(data) - set(allowed):
 		frappe.throw(_("Unsupported fields"), frappe.ValidationError)
-	if any(not isinstance(value, (str, type(None))) for value in data.values()):
+	if any(not isinstance(value, str | type(None)) for value in data.values()):
 		frappe.throw(_("Expected text values"), frappe.ValidationError)
 	if any(len(value or "") > 500 for value in data.values()):
 		frappe.throw(_("Field value is too long"), frappe.ValidationError)
@@ -40,7 +40,7 @@ def payload(data, allowed):
 
 
 def record_name(value):
-	if isinstance(value, bool) or not isinstance(value, (str, int)) or not 0 < len(str(value)) <= 140:
+	if isinstance(value, bool) or not isinstance(value, str | int) or not 0 < len(str(value)) <= 140:
 		deny()
 	return str(value)
 

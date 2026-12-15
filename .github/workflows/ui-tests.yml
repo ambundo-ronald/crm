@@ -1,22 +1,27 @@
 name: UI Tests
 
-# E2E (Playwright) suite. Heavy gate: runs on the main-hotfix staging lane
-# before promoting to main, plus on demand. Develop stays on the fast lane.
+# E2E (Playwright) suite. Heavy gate: runs on the hotfix staging lanes
+# before promoting to their stable branch, plus on demand. Develop stays on the fast lane.
 on:
   push:
     branches:
       - main-hotfix
+      - version-15-hotfix
+      - version-16-hotfix
   pull_request:
     branches:
       - main-hotfix
+      - version-15-hotfix
+      - version-16-hotfix
   workflow_dispatch:
 
 concurrency:
-  group: ui-tests-crm-${{ github.event.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  FRAPPE_BRANCH: develop
+  FRAPPE_BRANCH: ${{ startsWith(github.base_ref || github.ref_name, 'version-15') && 'version-15' || 'version-16' }}
+  BENCH_USE_UV: "1"
 
 jobs:
   ui-tests:
@@ -46,14 +51,15 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Python
+        id: setup-python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           check-latest: true
 
       - name: Add to Hosts
@@ -88,16 +94,42 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Install MariaDB Client
-        run: |
-          sudo apt update
-          sudo apt-get install mariadb-client
+        uses: ./.github/actions/apt-install
+        with:
+          packages: mariadb-client
+
+      - name: Week number
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore bench
+        id: bench-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/frappe-bench
+          key: ${{ runner.os }}-bench-${{ env.FRAPPE_BRANCH }}-py${{ steps.setup-python.outputs.python-version }}-${{ steps.week.outputs.week }}
 
       - name: Setup Bench
         run: |
           pip install frappe-bench
-          bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_BRANCH" --python "$(which python)" ~/frappe-bench
+          FRAPPE_REF=$(bash "$GITHUB_WORKSPACE/.github/helper/frappe_ref.sh" "$FRAPPE_BRANCH")
+          if [ -d ~/frappe-bench/apps/frappe ]; then
+            git -C ~/frappe-bench/apps/frappe fetch --depth 1 https://github.com/frappe/frappe "$FRAPPE_REF"
+            git -C ~/frappe-bench/apps/frappe reset --hard FETCH_HEAD
+          else
+            bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_REF" --python "$(which python)" ~/frappe-bench
+          fi
+          # The MariaDB 11.4+ client requires SSL by default; the mariadb:10.6 service has none.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
           mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
           mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+
+      - name: Save bench
+        if: steps.bench-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/frappe-bench
+          key: ${{ steps.bench-cache.outputs.cache-primary-key }}
 
       - name: Install CRM
         working-directory: /home/runner/frappe-bench
@@ -116,20 +148,14 @@ jobs:
           bench --site crm.test set-config allow_tests true
           bench --site crm.test set-config host_name "http://crm.test:8000"
           # Dummy default-outgoing account so send-email queues without real SMTP.
+          # Flat top-level statements only — piped IPython drops indented blocks.
           bench --site crm.test console <<'PY'
           import frappe
-          if not frappe.db.exists("Email Account", {"default_outgoing": 1}):
-              frappe.get_doc({
-                  "doctype": "Email Account",
-                  "email_account_name": "E2E Outgoing",
-                  "email_id": "e2e@example.com",
-                  "smtp_server": "localhost",
-                  "smtp_port": 25,
-                  "enable_outgoing": 1,
-                  "default_outgoing": 1,
-                  "no_smtp_authentication": 1,
-              }).insert(ignore_permissions=True)
-              frappe.db.commit()
+          frappe.flags.in_patch = True  # skip the outgoing SMTP connection check on insert
+          acc = {"doctype": "Email Account", "email_account_name": "E2E Outgoing", "email_id": "e2e@example.com", "smtp_server": "localhost", "smtp_port": 25, "enable_outgoing": 1, "default_outgoing": 1, "no_smtp_authentication": 1}
+          frappe.get_doc(acc).insert(ignore_permissions=True) if not frappe.db.exists("Email Account", {"default_outgoing": 1}) else None
+          frappe.db.commit()
+          print("DEFAULT_OUTGOING_EXISTS:", bool(frappe.db.exists("Email Account", {"default_outgoing": 1})))
           PY
 
       - name: Start Frappe Server
